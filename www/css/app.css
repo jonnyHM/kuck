@@ -8746,7 +8746,7 @@ body:has(.float:not(:empty)) #nowp {
     font-size: min(48px, 12vh);
   }
   /* end of the ride: the map and the train on the left (staying in view), the rest on the right */
-  #app.s-summary {
+  #app.s-summary:is(:has(> .arrivew), :has(> .summap)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 32px;
@@ -8755,6 +8755,15 @@ body:has(.float:not(:empty)) #nowp {
   #app.s-summary > * {
     grid-column: 2;
     min-width: 0;
+  }
+  #app.s-summary:not(:has(> .arrivew)) > .summap {
+    grid-column: 1;
+    grid-row: 1 / span 30;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    margin-top: 0;
+    height: min(320px, calc(100vh - 32px));
   }
   #app.s-summary > .arrivew {
     grid-column: 1;
@@ -8915,5 +8924,28 @@ body:has(.float:not(:empty)) #nowp {
   .ycats,
   .ymiles {
     zoom: 0.72;
+  }
+}
+/* Landscape sight sheet: the photo on the left, the text scrolls on the right */
+@media (orientation: landscape) and (max-height: 540px) {
+  #sheet:has(> .photo:not(.none)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: start;
+    max-width: 900px;
+  }
+  #sheet > .photo:not(.none) {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  #sheet:has(> .photo:not(.none)) > :not(.photo) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  #sheet .photo.none {
+    height: 64px;
   }
 }

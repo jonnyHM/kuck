@@ -40,19 +40,7 @@ const AFTER = {
         im.onerror = () => im.closest('figure')?.remove();
         im.src = src;
       });
-    // the ride's own little map: its line over the countries, the sights seen as dots
-    const c = $('#summap');
-    if (c) {
-      const r = c.parentElement.getBoundingClientRect(),
-        d = devicePixelRatio || 1;
-      c.width = r.width * d;
-      c.height = r.height * d;
-      c.style.width = r.width + 'px';
-      c.style.height = r.height + 'px';
-      const g = c.getContext('2d');
-      g.scale(d, d);
-      drawTrips(g, { x: 0, y: 0, w: r.width, h: r.height }, [S.sum], mapPal(), 1).catch(() => {});
-    }
+    sumMap();
   },
   history(again) {
     // the figures count up only when the screen is opened, not on every tap inside it
@@ -139,3 +127,27 @@ const AFTER = {
       };
   },
 };
+
+// the ride's own little map: its line over the countries, the sights seen as dots
+function sumMap() {
+  const c = $('#summap');
+  if (!c) return;
+  c.style.width = c.style.height = '0';
+  const r = c.parentElement.getBoundingClientRect(),
+    d = devicePixelRatio || 1;
+  c.width = r.width * d;
+  c.height = r.height * d;
+  c.style.width = r.width + 'px';
+  c.style.height = r.height + 'px';
+  const g = c.getContext('2d');
+  g.scale(d, d);
+  drawTrips(g, { x: 0, y: 0, w: r.width, h: r.height }, [S.sum], mapPal(), 1).catch(() => {});
+}
+// a turned phone: maps drawn for the old shape are drawn again
+matchMedia('(orientation: landscape)').addEventListener('change', () =>
+  setTimeout(() => {
+    if (!sheetEl.hidden && sheetEl.querySelector('.mapv')) drawMap();
+    if (S.screen === 'summary') sumMap();
+    if (S.screen === 'history') drawWmap(true);
+  }, 300),
+);

@@ -8,8 +8,9 @@ function drawMap() {
     L = R ? R.legs[R.i] : S.plan.legs[S.legI],
     V = R ? rideView() : null,
     r = L.route,
-    W = 360,
-    H = 470;
+    land = innerWidth > innerHeight, // a turned phone gets a wide map
+    W = land ? 640 : 360,
+    H = land ? 300 : 470;
   const mode = V ? S.mapMode || 'ahead' : 'all',
     s = V ? V.s : -1;
   // "Ahead": 2 km behind to 20 km ahead, but always far enough to show the next two sights (a quiet stretch showed
