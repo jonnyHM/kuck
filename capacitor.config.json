@@ -1,0 +1,6 @@
+{
+  "appId": "com.jhm.kuck",
+  "appName": "Kuck",
+  "webDir": "www",
+  "android": { "useLegacyBridge": true }
+}
