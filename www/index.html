@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Content-Security-Policy: the app runs only its own code; data comes only from the services it names (timetables, map data,
+     Wikipedia/Wikidata, terrain and land cover, weather, station search). Inline styles are allowed (style="--p:…" in the views);
+     inline scripts, eval and plug-ins are not. A new data service must be added to connect-src (and img-src for pictures).
+     Capacitor's bridge is unaffected: it is added before the page starts (addDocumentStartJavaScript), or on old WebViews
+     as an inline script right after <head>, i.e. before this tag takes effect. tests/e2e.py fails on any refusal. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://commons.wikimedia.org https://s3.amazonaws.com https://mapproxy.terrascope.be; connect-src 'self' data: blob: https://api.transitous.org https://overpass-api.de https://overpass.private.coffee https://overpass.osm.jp https://maps.mail.ru https://qlever.dev https://query.wikidata.org https://www.wikidata.org https://*.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.open-meteo.com https://s3.amazonaws.com https://mapproxy.terrascope.be; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F7F7F5">
+<script src="js/theme-boot.js"></script>
+<title>Kuck</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app" class="s-home"></main>
+<section id="alert" hidden aria-live="assertive"></section>
+<section id="sheet" hidden></section>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
