@@ -30,6 +30,10 @@ const EN = {
         'No warranty, limited liability',
         'Kuck is provided without any warranty. To the extent the law allows, the developer is not liable for damage arising from its use, such as missed sights, missed connections or data costs. Nothing here limits rights you have as a consumer under the law.',
       ],
+      [
+        'Supporting Kuck',
+        'Kuck is free. Supporting it (a small tip, the "Supporter" purchase or a big tip) is voluntary and paid through Google Play. As a thank-you it unlocks looks only: accent colours, home-screen icons and the gold edition of the year recap. Nothing that helps on a ride depends on it. Refunds follow Google Play\'s rules; a refunded purchase removes the looks again. The small tip unlocks the looks on the phone it was given on only; they are not restored after a reinstall or on another phone. "Supporter" and the big tip are kept on your Google account and are restored.',
+      ],
       ['Changes', 'These terms may change with new versions of the app; the version in the app you use applies.'],
       ['Law', 'These terms are governed by the law of Luxembourg.'],
       ['Contact', 'www.fmr.lu'],
@@ -64,6 +68,10 @@ const EN = {
         'Your rights',
         'Because Kuck does not send your data to the developer, there is nothing held about you to see, correct or delete beyond what is on your phone, which you control. Under the GDPR you may still contact the developer, and you may complain to the Luxembourg data protection authority (CNPD, cnpd.public.lu).',
       ],
+      [
+        'Purchases',
+        'If you support Kuck, the payment is handled entirely by Google Play. The app never sees your name, e-mail address or payment details. It only asks Google Play on your phone whether your Google account owns a Kuck purchase and keeps the answer on your phone. Google processes the purchase under its own privacy policy.',
+      ],
       ['Changes', 'This policy may change with new versions of the app; the version in the app you use applies.'],
     ],
   },
@@ -96,6 +104,10 @@ const DE = {
       [
         'Keine Gewähr, beschränkte Haftung',
         'Kuck wird ohne jede Gewähr bereitgestellt. Soweit gesetzlich zulässig, haftet der Entwickler nicht für Schäden aus der Nutzung, etwa verpasste Sehenswürdigkeiten, verpasste Anschlüsse oder Datenkosten. Deine gesetzlichen Rechte als Verbraucher bleiben unberührt.',
+      ],
+      [
+        'Kuck unterstützen',
+        'Kuck ist kostenlos. Die Unterstützung (ein kleines Trinkgeld, der Kauf „Supporter“ oder ein großes Trinkgeld) ist freiwillig und wird über Google Play bezahlt. Als Dank schaltet sie nur Looks frei: Akzentfarben, App-Symbole und die Gold-Ausgabe des Jahresrückblicks. Nichts, was auf einer Fahrt hilft, hängt davon ab. Erstattungen richten sich nach den Regeln von Google Play; wird ein Kauf erstattet, entfallen die Looks wieder. Das kleine Trinkgeld schaltet die Looks nur auf dem Handy frei, auf dem es gegeben wurde; nach einer Neuinstallation oder auf einem anderen Handy werden sie nicht wiederhergestellt. „Supporter“ und das große Trinkgeld bleiben in deinem Google-Konto und werden wiederhergestellt.',
       ],
       [
         'Änderungen',
@@ -135,6 +147,10 @@ const DE = {
         'Da Kuck deine Daten nicht an den Entwickler sendet, gibt es über das hinaus, was auf deinem Telefon liegt und du selbst verwaltest, nichts über dich einzusehen, zu berichtigen oder zu löschen. Nach der DSGVO kannst du dich trotzdem an den Entwickler wenden und dich bei der luxemburgischen Datenschutzbehörde (CNPD, cnpd.public.lu) beschweren.',
       ],
       [
+        'Käufe',
+        'Wenn du Kuck unterstützt, wird die Zahlung vollständig von Google Play abgewickelt. Die App sieht weder deinen Namen noch deine E-Mail-Adresse oder Zahlungsdaten. Sie fragt nur Google Play auf deinem Handy, ob dein Google-Konto einen Kuck-Kauf besitzt, und speichert die Antwort auf deinem Handy. Google verarbeitet den Kauf nach seiner eigenen Datenschutzerklärung.',
+      ],
+      [
         'Änderungen',
         'Diese Erklärung kann sich mit neuen Versionen der App ändern; es gilt die Fassung in der App, die du nutzt.',
       ],
@@ -169,6 +185,10 @@ const FR = {
       [
         'Aucune garantie, responsabilité limitée',
         'Kuck est fournie sans aucune garantie. Dans la mesure permise par la loi, le développeur n’est pas responsable des dommages liés à son utilisation, comme des curiosités manquées, des correspondances manquées ou des frais de données. Rien ici ne limite vos droits de consommateur prévus par la loi.',
+      ],
+      [
+        'Soutenir Kuck',
+        'Kuck est gratuit. Le soutien (un petit pourboire, l’achat « Supporter » ou un gros pourboire) est volontaire et payé via Google Play. En remerciement, il débloque uniquement des apparences : couleurs d’accent, icônes de l’application et l’édition or du récap de l’année. Rien de ce qui aide pendant un trajet n’en dépend. Les remboursements suivent les règles de Google Play ; si un achat est remboursé, les apparences sont retirées. Le petit pourboire débloque les apparences uniquement sur le téléphone où il a été donné ; elles ne sont pas restaurées après une réinstallation ou sur un autre téléphone. « Supporter » et le gros pourboire restent liés à votre compte Google et sont restaurés.',
       ],
       [
         'Modifications',
@@ -206,6 +226,10 @@ const FR = {
       [
         'Vos droits',
         'Comme Kuck n’envoie pas vos données au développeur, il n’y a rien vous concernant à consulter, corriger ou supprimer au-delà de ce qui est sur votre téléphone, que vous gérez vous-même. Selon le RGPD, vous pouvez néanmoins contacter le développeur et introduire une réclamation auprès de l’autorité luxembourgeoise de protection des données (CNPD, cnpd.public.lu).',
+      ],
+      [
+        'Achats',
+        'Si vous soutenez Kuck, le paiement est entièrement géré par Google Play. L’application ne voit jamais votre nom, votre adresse e-mail ni vos données de paiement. Elle demande seulement à Google Play, sur votre téléphone, si votre compte Google possède un achat Kuck, et garde la réponse sur votre téléphone. Google traite l’achat selon sa propre politique de confidentialité.',
       ],
       [
         'Modifications',

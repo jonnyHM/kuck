@@ -2,12 +2,12 @@
 // Kuck stays free in full. Supporting it (a one-time "Supporter" purchase, or a tip) unlocks looks only:
 // 1. an accent colour (buttons, the route line, the trains), 2. another home-screen icon, 3. the gold edition of the year
 // recap. Nothing that helps on a ride is ever locked. The purchase itself goes through Google Play's billing (the
-// "Billing" plugin, added with the Play Console products); until it is there, the buttons say so.
+// "Billing" plugin, android/.../BillingPlugin.java); where it is missing (the browser), the buttons say so.
 
 const SUP_ITEMS = [
-  { id: 'supporter', def: '3 €', perm: true },
-  { id: 'tip5', def: '5 €' },
-  { id: 'tip10', def: '10 €' },
+  { id: 'tip_small', def: '2 €' }, // can be given again; unlocks on this phone only
+  { id: 'supporter', def: '5 €', perm: true }, // kept on the Google account
+  { id: 'tip_big', def: '10 €', perm: true },
 ];
 // accent colours: light and dark mode (dark is lighter, for contrast on black)
 const ACCENTS = {
@@ -86,10 +86,11 @@ const goldOn = () => isSup() && S.set.gold !== false;
 VIEW.support = () => {
   const sup = isSup(),
     lock = sup ? '' : ` <span class="lockt">${I.lock}</span>`,
+    had = x => x.perm && (S.set.owned || []).includes(x.id),
     price = id => S.prices?.[id] || SUP_ITEMS.find(x => x.id === id).def;
   return `${top(t('supTitle'), 'about')}
   <div class="supcard mt rise"><span class="supheart${sup ? ' on' : ''}">${I.heart}</span><h2>${t(sup ? 'supThanks' : 'supHead')}</h2><p class="muted">${t('supWhy')}</p></div>
-  <div class="supbuy">${SUP_ITEMS.map(x => `<button class="supitem${x.perm && sup ? ' had' : ''}" data-a="buy" data-id="${x.id}"${x.perm && sup ? ' disabled' : ''}><b>${t('sup_' + x.id)}</b><small>${t('sup_' + x.id + '_s')}</small><span class="price">${x.perm && sup ? I.check : esc(price(x.id))}</span></button>`).join('')}</div>
+  <div class="supbuy">${SUP_ITEMS.map(x => `<button class="supitem${x.id === 'supporter' ? ' main' : ''}${had(x) ? ' had' : ''}" data-a="buy" data-id="${x.id}"${had(x) ? ' disabled' : ''}><b>${t('sup_' + x.id)}</b><small>${t('sup_' + x.id + '_s')}</small><span class="price">${had(x) ? I.check : esc(price(x.id))}</span></button>`).join('')}</div>
   <p class="muted small">${t('supFree')}</p>
   ${sup ? '' : `<button class="link blue center small" data-a="restoreBuy">${t('supRestore')}</button>`}
   <div class="mt">${Object.keys(PERKG)
@@ -169,9 +170,11 @@ Object.assign(ACT, {
     if (!B) return popup(t('supSoon'), null, 'warn'); // no Play billing in this build yet
     try {
       const r = await B.buy({ id });
+      if (r?.pending) return popup(t('supPending'), null, 'gps');
       if (r?.ok) {
         S.set.sup = true;
-        if (id !== 'supporter') S.set.tipped = true;
+        if (id === 'tip_small') S.set.tipped = true;
+        else S.set.owned = [...new Set([...(S.set.owned || []), id])];
         saveSet();
         applyAccent();
         go(S.screen, false);
@@ -188,7 +191,8 @@ Object.assign(ACT, {
     if (!B) return popup(t('supSoon'), null, 'warn');
     try {
       const r = await B.restore();
-      if (r?.owned?.includes('supporter')) {
+      if (r?.owned?.length) {
+        S.set.owned = r.owned;
         S.set.sup = true;
         saveSet();
         applyAccent();
@@ -299,9 +303,18 @@ async function supCheck() {
   const B = globalThis.Capacitor?.Plugins?.Billing;
   if (!B) return;
   try {
+    B.prices?.()
+      .then(p => {
+        S.prices = p?.prices;
+        if (S.screen === 'support') go('support', false);
+      })
+      .catch(() => {});
     const r = await B.restore(),
-      had = isSup(),
-      has = !!r?.owned?.includes('supporter') || !!S.set.tipped;
+      had = isSup();
+    if (r?.tipped) S.set.tipped = true; // a tip paid while the app was closed
+    S.set.owned = r?.owned || [];
+    const has = !!S.set.owned.length || !!S.set.tipped;
+    saveSet();
     if (has !== had) {
       S.set.sup = has;
       if (!has && S.set.icon !== 'std') {

@@ -7624,7 +7624,7 @@ body:has(.float:not(:empty)) #nowp {
   font-size: 17px;
   color: var(--blue);
 }
-.supitem:first-child {
+.supitem.main {
   border-color: var(--blue);
 }
 .supitem.had {
