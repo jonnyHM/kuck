@@ -197,25 +197,25 @@ function mileIcon(m) {
 // on arrival: the biggest milestone this ride reaches (if it is saved), under the trip's line, with the thump
 async function mileShow() {
   const m = S.sum;
-  if (!m?.arrived || m.saved || !m.path) return;
-  if (!m.cc) {
+  if (!m || (!m.saved && (!m.arrived || !m.path))) return;
+  if (!m.saved && !m.cc) {
     const g = await tripGeo(m.path).catch(() => ({ cc: [], bx: 0 }));
     m.cc = g.cc;
     m.bx = g.bx;
   }
   const me = { ...m, date: m.date || Date.now(), cc: m.cc, bx: m.bx, bus: m.byBus, st: m.st },
-    mine = mileList([...S.hist, me])
+    mine = mileList(m.saved ? S.hist : [...S.hist, me]) // a saved trip keeps showing what it reached
       .filter(x => x.date === me.date)
       .sort((a, b) => b.w - a.w),
     best = mine[0],
     more = mine.length - 1;
-  const at = $('#app .ttl + small');
+  const at = $('#app .ttl + small') || $('#app > .tkt'); // under the title, or under the supporter's ticket
   if (!best || !at || S.screen !== 'summary' || $('.mile')) return;
   const [h, sub] = mileText(best),
-    late = Math.max(0, 2.85 - (performance.now() - (m.shownAt || 0)) / 1000);
+    late = m.saved ? 0 : Math.max(0, 2.85 - (performance.now() - (m.shownAt || 0)) / 1000);
   at.insertAdjacentHTML(
     'afterend',
-    `<div class="mile" style="animation-delay:${late.toFixed(2)}s"><span class="mi">${mileIcon(best)}</span><span><small>${t('mileNew')}</small><b>${esc(h)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${more ? `<button class="milemore" data-a="mileMore">${t(more === 1 ? 'mileMore1' : 'mileMore', more)} ›</button>` : ''}</span></div>`,
+    `<div class="mile" style="animation-delay:${late.toFixed(2)}s"><span class="mi">${mileIcon(best)}</span><span><small>${t(m.saved ? 'mileHere' : 'mileNew')}</small><b>${esc(h)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${more ? `<button class="milemore" data-a="mileMore">${t(more === 1 ? 'mileMore1' : 'mileMore', more)} ›</button>` : ''}</span></div>`,
   );
 }
 {

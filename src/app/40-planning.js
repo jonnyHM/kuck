@@ -1068,6 +1068,8 @@ const needsTexts = p =>
   p.texts !== 'ok' ||
   p.textsLang !== S.set.lang ||
   p.legs.some(L => L.sights.some(x => wikiKey(x) && p.wiki[wikiKey(x)]?.[S.set.lang] === undefined));
+// a leg whose background step is not finished: rivers and tunnels, or the houses check
+const legTodo = l => l.extras === 'pending' || needsHide(l);
 async function enrichPlan(id, wait = 0, tries = 0) {
   const redraw = () => {
     if (S.screen === 'trip' && S.plan?.id === id && sheetEl.hidden) go('trip', false);
@@ -1084,18 +1086,47 @@ async function enrichPlan(id, wait = 0, tries = 0) {
   let p = await planOf(id);
   if (!p || !S.plans.some(x => x.id === id)) return enriching.delete(id);
   let failed = false;
-  const any = p.legs.some(l => l.extras === 'pending');
+  const any = p.legs.some(legTodo);
   if (any) dl.start(id, 'map', p.title);
   try {
-    for (let i = 0; i < p.legs.length; i++) {
+    const n = p.legs.length,
+      ctx = { prefs: prefs(), dem, cover };
+    // rivers, tunnels and bridges leg by leg; then the houses check, with one buildings request for the whole trip
+    for (let i = 0; i < n; i++) {
       if (p.legs[i].extras !== 'pending') continue;
       try {
-        p.legs[i] = await enrichLeg(p.legs[i], { prefs: prefs(), dem, cover });
+        p.legs[i] = await enrichLeg(p.legs[i], { ...ctx, noHide: true });
       } catch {
         failed = true;
         break;
       }
-      dl.prog(id, 'map', (i + 1) / p.legs.length);
+      dl.prog(id, 'map', (i + 1) / (2 * n));
+    }
+    const todo = online() ? p.legs.map((l, i) => i).filter(i => needsHide(p.legs[i])) : [];
+    // Rivers and tunnels are shown as soon as they are in; the houses check, which can take much longer, follows.
+    if (todo.length && p.legs.some(l => l.extras === 'done')) {
+      if (S.plan?.id === id) {
+        S.plan.legs = p.legs;
+        p = S.plan;
+      }
+      await savePlan(p);
+      redraw();
+    }
+    let bld = null,
+      miss = false;
+    if (todo.length > 1)
+      try {
+        bld = await tripHouses(
+          todo.map(i => p.legs[i]),
+          ctx,
+        );
+      } catch {
+        miss = true; // the map servers did not answer: not asked again leg by leg in this round
+      }
+    for (const i of todo) {
+      p.legs[i] = miss ? hideMissed(p.legs[i]) : await hideLeg(p.legs[i], { ...ctx, bld });
+      if (needsHide(p.legs[i])) failed = true;
+      dl.prog(id, 'map', 0.5 + (todo.indexOf(i) + 1) / (2 * todo.length));
     }
   } finally {
     if (any) dl.stop(id, 'map');
@@ -1123,7 +1154,7 @@ async function resumeAll() {
       const p = await planOf(e.id);
       if (!p) continue;
       if (needsTexts(p)) await textsPlan(p.id);
-      if (p.legs.some(l => l.extras === 'pending')) await enrichPlan(p.id);
+      if (p.legs.some(legTodo)) await enrichPlan(p.id);
       const q = await planOf(e.id);
       if (q) await savePlan(q); // refreshes the "todo" mark
     }
@@ -1173,7 +1204,8 @@ async function memPut(p) {
       scanned: L.scanned,
       flags: L.flags,
       roads: !!L.roads,
-      housed: !!L.housed,
+      housed: +L.housed || 0,
+      treed: !!L.treed,
       wiki,
     });
     idx = [{ k, t: Date.now() }, ...idx.filter(x => x.k !== k)];
@@ -1235,7 +1267,7 @@ async function savePlan(plan, strict = false) {
     }
   }
   const tr = plan.legs[0].trains?.[plan.legs[0].ti || 0];
-  const todo = needsTexts(plan) || plan.legs.some(l => l.extras === 'pending');
+  const todo = needsTexts(plan) || plan.legs.some(legTodo);
   const entry = {
       id: plan.id,
       title: plan.title,

@@ -1,4 +1,5 @@
 // All network access goes through here. Every call is to a public open-data service; there is no server of our own.
+import { serverOrder, serverNote } from './learn.js';
 import { APP, CONTACT, REFERER, OVERPASS, PHOTON, NOMINATIM, TRANSITOUS, WDQS } from './config.js';
 // Wikimedia's preferred form: name/version (contact information); a contact it cannot find puts the app in its lowest rate tier
 const UA = CONTACT ? APP.replace('(', `(${CONTACT}; `) : APP;
@@ -244,26 +245,43 @@ export function allow(kind, spend = true) {
 }
 // Try the public Overpass servers in turn; if all fail, wait 5 s and go round once more. Short queries as GET, long
 // ones as POST.
+// A map server that did not answer is left out for DOWN_MS, so the next requests do not wait for it again. When all
+// are marked, all are tried as before.
+const DOWN_MS = 5 * 60000,
+  down = new Map();
+export const serversDown = () => OVERPASS.filter(ep => down.get(ep) > Date.now()).length;
+export const forgetDown = () => down.clear();
 export async function overpass(q, timeout = 60000, rounds = 2, budget = Infinity) {
   let err;
   errors = [];
   const t0 = Date.now(),
     errBag = [];
   for (let round = 0; round < rounds; round++) {
-    for (const ep of OVERPASS) {
+    // the servers by their record on this phone (learn.js), without those that just failed
+    const all = serverOrder(OVERPASS),
+      up = all.filter(ep => !(down.get(ep) > Date.now()));
+    for (const ep of up.length ? up : all) {
+      const t1 = Date.now();
       const left = budget - (Date.now() - t0);
       if (left < 3000) break; // optional extras: give up after the budget
       try {
         const enc = encodeURIComponent(q);
         const tm = Math.min(timeout, left),
           r = enc.length < 6000 ? await http(ep + '?data=' + enc, null, tm) : await http(ep, { data: q }, tm);
+        // a query the server gave up on comes back as an empty list with a remark: that is no answer
+        if (r?.elements && /runtime error|timed out|out of memory/i.test(r.remark || ''))
+          throw Object.assign(new Error('remark'), { remark: r.remark });
         if (r?.elements) {
+          down.delete(ep);
+          serverNote(ep, true, Date.now() - t1);
           errors = [];
           status.last = '';
           return r;
         }
         errors.push(new URL(ep).host + ': unexpected answer');
       } catch (e) {
+        if (e?.status !== 400 && !e?.remark) serverNote(ep, false, Date.now() - t1);
+        if (e?.status !== 400 && !e?.remark) down.set(ep, Date.now() + DOWN_MS); // no answer, busy or refused: left out for a while (not for a query that was too heavy)
         err = e;
         errBag.push(e);
         errors.push(status.last);
@@ -280,7 +298,7 @@ export async function overpass(q, timeout = 60000, rounds = 2, budget = Infinity
       await new Promise(r => setTimeout(r, wait));
     }
   }
-  throw Object.assign(new Error('overpass'), { cause: err });
+  throw Object.assign(new Error('overpass'), { cause: errBag.find(e => e?.remark) || err }); // a server that gave up tells the caller the query was too heavy
 }
 let errors = [];
 // Station search as you type (the caller debounces). Stations first; any place when there are none.

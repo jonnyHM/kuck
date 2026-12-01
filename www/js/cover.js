@@ -2,6 +2,8 @@
 // phone.
 import { rad, dest } from './geo.js';
 import { COVER_URL, COVER_Z } from './config.js';
+import { los } from './dem.js';
+import { longRun } from './houses.js';
 
 const xy = (lat, lon) => {
   const n = 2 ** COVER_Z;
@@ -26,12 +28,33 @@ async function decode(url) {
 }
 const TREES = 20,
   EYE = 3,
-  AT = [30, 60, 100]; // heights in m; the three places looked at, in m to the side
+  AT = [30, 60, 100], // heights in m; the three places looked at, in m to the side
+  CANOPY = 15, // what woods add to the ground on a sight line, in m
+  DEEP = 60, // woods on a sight line: tree cover here and this far before and behind (a wood 120 m deep, not a hedge or a park)
+  NEAR = 250, // a sight nearer than this has no stretch of line the terrain check looks at
+  MORE = 24; // at most this many extra tiles are fetched for the sight lines of one leg
 export class Cover {
   constructor(store, decoder = decode) {
     this.t = new Map();
     this.store = store;
     this.decode = decoder;
+  }
+  // The tiles under the sight lines of the chosen sights (see treeCands), beyond those along the track: at most MORE.
+  // Returns how many were fetched.
+  async ensureLines(route, cands) {
+    const keys = new Set();
+    for (const { x, i0, i1 } of cands)
+      for (const i of [i0, (i0 + i1) >> 1, i1]) {
+        const n = Math.max(1, Math.ceil(x.dmin / 300));
+        for (let k = 0; k <= n; k++) {
+          const [tx, ty] = xy(
+            route.lat[i] + ((x.lat - route.lat[i]) * k) / n,
+            route.lon[i] + ((x.lon - route.lon[i]) * k) / n,
+          );
+          keys.add(Math.floor(tx) + '/' + Math.floor(ty));
+        }
+      }
+    return this.load([...keys].filter(k => !this.t.has(k)).slice(0, MORE));
   }
   // every tile the track runs through (and its neighbour where the track is within 120 m of the edge)
   async ensure(route) {
@@ -49,9 +72,12 @@ export class Cover {
         keys.add(Math.floor(x) + '/' + Math.floor(y));
       }
     }
+    return this.load([...keys].filter(k => !this.t.has(k)));
+  }
+  // tiles from the phone's store, else from the net; returns how many came from the net
+  async load(todo) {
     let i = 0,
       net = 0;
-    const todo = [...keys].filter(k => !this.t.has(k));
     await Promise.all(
       Array.from({ length: 8 }, async () => {
         while (i < todo.length) {
@@ -114,5 +140,36 @@ export class Cover {
       }
     }
     return { sl, sr, screened: hit };
+  } // Is the sight line from a to b clear of terrain with the woods standing on it? true / false / null (no terrain data).
+  clearLine(ele, a, b, hgt) {
+    const ky = 110540,
+      kx = 111320 * Math.cos(rad(a[0])),
+      dy = (b[0] - a[0]) * ky,
+      dx = (b[1] - a[1]) * kx,
+      d = Math.hypot(dx, dy) || 1,
+      uy = ((dy / d) * DEEP) / ky,
+      ux = ((dx / d) * DEEP) / kx;
+    const woods = (la, lo) =>
+      this.at(la, lo) === 1 && this.at(la - uy, lo - ux) === 1 && this.at(la + uy, lo + ux) === 1 ? CANOPY : 0;
+    return los(ele, a, EYE, b, hgt, 0, woods);
   }
+}
+// the chosen sights the trees check can judge: [{ x, i0, i1 }]
+export function treeCands(leg, skip = new Set()) {
+  const r = leg.route,
+    out = [];
+  for (const x of leg.sights) {
+    if (x.kind !== 'point' || x.lat == null || !(x.dmin > NEAR) || skip.has(x.id)) continue;
+    const i0 = Math.max(0, Math.round(x.s0 / r.step)),
+      i1 = Math.min(r.n - 1, Math.round(x.s1 / r.step));
+    if (i1 > i0) out.push({ x, i0, i1 });
+  }
+  return out;
+}
+// The longest run of track points from which the sight shows over terrain and woods: { i0, i1 }, or null (hidden).
+export function treeRun(route, c, cover, ele, hgt) {
+  const m = [];
+  for (let i = c.i0; i <= c.i1; i++)
+    m.push(cover.clearLine(ele, [route.lat[i], route.lon[i]], [c.x.lat, c.x.lon], hgt) !== false);
+  return longRun(m, c.i0);
 }

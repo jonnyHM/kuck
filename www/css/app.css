@@ -669,6 +669,10 @@ a:focus-visible {
   width: 100%;
   padding: 8px 0;
 }
+a.opt {
+  color: inherit;
+  text-decoration: none;
+}
 .opt > span {
   flex: 1;
   display: flex;
@@ -2269,6 +2273,14 @@ i.shimmer.w40 {
 #sheet.small .menu {
   width: 100%;
   max-width: 496px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* the page behind an open sheet stays still */
+body:has(#sheet:not([hidden])),
+body:has(#alert:not([hidden])) {
+  overflow: hidden;
 }
 .menu {
   background: var(--c-FFFFFF);
@@ -5533,7 +5545,6 @@ body:has(.float:not(:empty)) #nowp {
   flex-direction: column;
   gap: 2px;
   padding: 18px 0 14px;
-  border-bottom: 1px solid var(--line);
 }
 .abcard b {
   font-size: 28px;
@@ -6522,7 +6533,8 @@ body:has(.float:not(:empty)) #nowp {
   margin-top: 40px;
 }
 .ym {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0; /* twelve equal columns: a long month name must not widen its own */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6545,10 +6557,11 @@ body:has(.float:not(:empty)) #nowp {
   animation-delay: calc(0.3s + var(--i) * 0.06s), 1.5s;
 }
 .ym small {
-  font-size: 11px;
+  font-size: 10px;
   color: #fff;
   opacity: 0.85;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 @keyframes ygrow {
   from {
@@ -8551,47 +8564,23 @@ body:has(.float:not(:empty)) #nowp {
     opacity: 0.35;
   }
 }
-/* a row skipped: a line strikes through its name from the left; included again: the line lifts away */
+/* a row skipped or included again: the line is drawn by strike() in the script, on a copy of the name laid over it */
 .later li .g {
   position: relative;
 }
-.later li.strike .g::after,
-.later li.unstrike .g::after {
-  content: '';
+.later li .g .strk {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 52%;
-  height: 1.5px;
-  background: currentColor;
-  transform-origin: left;
+  inset: 0 0 auto 0;
+  color: transparent;
+  text-decoration: line-through;
+  text-decoration-color: var(--mute);
   pointer-events: none;
 }
-.later li.strike .g::after {
-  animation: strk 0.38s cubic-bezier(0.3, 0.7, 0.3, 1) both;
-}
-.later li.unstrike .g::after {
-  animation: strk 0.3s cubic-bezier(0.5, 0, 0.8, 0.4) reverse both;
-}
-.later li.strike .g {
-  transition: color 0.3s;
+.later li .g .strk * {
+  visibility: hidden;
 }
 .later li.off.strike .g {
-  text-decoration-color: transparent;
-}
-@keyframes strk {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .later li.strike .g::after,
-  .later li.unstrike .g::after {
-    display: none;
-  }
+  text-decoration-color: transparent; /* the lasting line waits until the drawn one has arrived */
 }
 /* a link to a setting on another screen (the setting it opens lights up there, in go) */
 .golink {
@@ -8751,10 +8740,14 @@ body:has(.float:not(:empty)) #nowp {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 32px;
     align-content: start;
+    grid-auto-rows: max-content;
   }
   #app.s-summary > * {
     grid-column: 2;
     min-width: 0;
+  }
+  #app.s-summary > .tkt {
+    min-height: max-content; /* a clipping grid item would shrink to nothing */
   }
   #app.s-summary:not(:has(> .arrivew)) > .summap {
     grid-column: 1;
@@ -8797,6 +8790,18 @@ body:has(.float:not(:empty)) #nowp {
   #app.s-summary .sumfoot > .link {
     grid-column: 1 / -1;
     min-height: 32px;
+  }
+  #app.s-summary .sumfoot > .cta:first-child {
+    grid-column: 1 / -1; /* no Share beside it */
+  }
+  #app.s-summary > .tkt {
+    width: 100%;
+    max-width: 380px;
+    justify-self: center;
+    align-self: start;
+  }
+  #app.s-summary:not(:has(> .arrivew, > .summap)) > .tkt {
+    margin-inline: auto;
   }
   .itrack {
     flex: 1 1 auto;

@@ -198,6 +198,18 @@ const meta = t => ({
   ...facts(t),
 });
 
+// A track's fingerprint: what was measured along one track (the clear part of a stretch) is not used on another.
+export const routeKey = r =>
+  `${r.n}:${r.lat[0].toFixed(4)},${r.lon[0].toFixed(4)}:${r.lat[r.n - 1].toFixed(4)},${r.lon[r.n - 1].toFixed(4)}`;
+// A window narrowed to the part houses leave clear (clr = [s0, s1, routeKey], from houses.js), on that same track.
+export function clearPart(w, clr, route) {
+  if (!clr || clr[2] !== routeKey(route)) return w;
+  const s0 = Math.max(w.s0, clr[0]),
+    s1 = Math.min(w.s1, clr[1]);
+  if (s1 - s0 < 3 * route.step) return w; // the window moved since: nothing to narrow
+  const sMin = Math.min(s1, Math.max(s0, w.sMin));
+  return { ...w, s0, s1, sMin, im: Math.round(sMin / route.step) };
+}
 // The stretch of track (m from the start) from which a point is visible through a side window: in range, to the side,
 // not in a tunnel, not behind terrain.
 export function windowFor(route, p, range, hgt, ele) {
@@ -474,8 +486,19 @@ export function analyse(route, elements, { ele = null, prefs = {} } = {}) {
       cores.some(c => fastDist([p.lat, p.lon], [c.lat, c.lon]) < c.r)
     )
       bonus -= 1.5;
-    if (t._blk) continue; // behind houses from its whole stretch (houses.js)
-    cand.push({ id: p.id, cat: p.cat, kind: 'point', ...meta(t), lat: p.lat, lon: p.lon, ...w, rel, bonus, tags: t });
+    if (t._blk || t._tre) continue; // behind houses (houses.js) or woods (cover.js)
+    cand.push({
+      id: p.id,
+      cat: p.cat,
+      kind: 'point',
+      ...meta(t),
+      lat: p.lat,
+      lon: p.lon,
+      ...clearPart(w, t._clr, route),
+      rel,
+      bonus,
+      tags: t,
+    });
   }
 
   // Stations and halts on the route (for "you are at…" and the list of stops).

@@ -328,31 +328,6 @@ async function supCheck() {
     /* offline: as it was */
   }
 }
-// Testing without paying: in the DEBUG build only (never in the one on Google Play), tapping the version in About seven
-// times switches the supporter looks on and off.
-Object.assign(ACT, {
-  async verTap() {
-    const K = globalThis.Capacitor?.Plugins?.KeepAlive,
-      d = K?.debug
-        ? await K.debug().catch(() => ({}))
-        : { debug: !globalThis.Capacitor?.isNativePlatform?.() && location.hostname === 'localhost' };
-    if (!d.debug) return;
-    S.verTaps = Date.now() - (S.verAt || 0) < 1500 ? (S.verTaps || 0) + 1 : 1;
-    S.verAt = Date.now();
-    if (S.verTaps < 7) return;
-    S.verTaps = 0;
-    S.set.sup = !S.set.sup;
-    if (!S.set.sup && S.set.icon !== 'std') {
-      S.set.icon = 'std';
-      globalThis.Capacitor?.Plugins?.KeepAlive?.setIcon?.({ icon: 'std' });
-    }
-    saveSet();
-    applyAccent();
-    go('about', false);
-    toast(`<span>${S.set.sup ? 'Test: supporter on' : 'Test: supporter off'}</span>`);
-    setTimeout(() => toast(), 2500);
-  },
-});
 const chimeKind = () => (isSup() && music.CHIMES.includes(S.set.chime) ? S.set.chime : ''); // '' = none (the standard)
 
 // ---- the ticket (supporters): the finished ride as an old cardboard train ticket, on screen and as the shared picture ----

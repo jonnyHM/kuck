@@ -87,26 +87,62 @@ export class Tracker {
     this.deviated = false;
   }
   // Snap a GPS fix to the route. Looks near the last position first, everywhere only if that fails.
-  fix({ lat, lon, speed, acc, t }) {
+  // Where the route passes the same place more than once (a road driven out and back, a loop), several stretches are
+  // about as close as the nearest one. Then the stretch running the way the phone is heading is taken, or, without a
+  // heading, the one nearest to where the route position was expected.
+  fix({ lat, lon, speed, heading, acc, t }) {
     const { r } = this,
       p = [lat, lon],
-      ac = Math.max(5, acc > 0 ? acc : 20); // accuracy in metres (68 %), as the phone reports it
+      ac = Math.max(5, acc > 0 ? acc : 20), // accuracy in metres (68 %), as the phone reports it
+      dt = (t - this.fixT) / 1000,
+      want = this.has && dt > 0 && dt <= 300 ? (this.fixS + this.v * Math.min(dt, 60)) / r.step : null,
+      hd = speed > 3 && heading != null && heading >= 0 && r.head ? heading : null;
+    const turn = i => Math.abs(((r.head[i] - hd + 540) % 360) - 180);
     const scan = (a, b) => {
+      const lo = Math.max(0, a),
+        hi = Math.min(r.n - 1, b),
+        ds = new Float64Array(hi - lo + 1);
       let bi = -1,
         bd = Infinity;
-      for (let i = Math.max(0, a); i <= Math.min(r.n - 1, b); i++) {
-        const d = fastDist(p, [r.lat[i], r.lon[i]]);
+      for (let i = lo; i <= hi; i++) {
+        const d = (ds[i - lo] = fastDist(p, [r.lat[i], r.lon[i]]));
         if (d < bd) {
           bd = d;
           bi = i;
         }
       }
+      // the stretches about as close as the nearest point (within the fix accuracy): [nearest point, first, last]
+      const runs = [];
+      let cur = -1,
+        from = 0;
+      for (let i = lo; i <= hi + 1; i++) {
+        if (i <= hi && ds[i - lo] <= bd + ac) {
+          if (cur < 0) from = i;
+          if (cur < 0 || ds[i - lo] < ds[cur - lo]) cur = i;
+        } else if (cur >= 0) {
+          runs.push([cur, from, i - 1]);
+          cur = -1;
+        }
+      }
+      if (runs.length > 1) {
+        // runs the way the phone is heading: at a corner the points just before and after count too
+        const fits = ([, a0, a1]) => {
+          for (let i = Math.max(0, a0 - 2); i <= Math.min(r.n - 1, a1 + 2); i++) if (turn(i) <= 60) return true;
+          return false;
+        };
+        let pool = hd == null ? runs : runs.filter(fits);
+        if (!pool.length) pool = runs;
+        const near = pool.map(x => x[0]);
+        if (near.length === 1) bi = near[0];
+        else if (want != null) bi = near.reduce((x, y) => (Math.abs(y - want) < Math.abs(x - want) ? y : x));
+        else if (!near.includes(bi)) bi = near[0];
+        bd = ds[bi - lo];
+      }
       return [bi, bd];
     };
     let [i, d] = this.has ? scan(this.i - 20, this.i + 120) : [-1, Infinity];
     if (d > 400 + ac) [i, d] = scan(0, r.n - 1);
-    const sm = i * r.step,
-      dt = (t - this.fixT) / 1000;
+    const sm = i * r.step;
     // A small Kalman filter for position and speed along the line; a fix far outside both (4 σ) is left out unless five
     // in a row agree.
     let s,

@@ -47,9 +47,8 @@ const MPH0 = /-(US|GB|LR|MM)\b/i.test(navigator.language || ''),
   mph = () => (S.set.units || (MPH0 ? 'mph' : 'kmh')) === 'mph';
 // a tracker for a leg; on a bus leg no speed above 130 km/h is believed (a train: 350 km/h)
 const newT = L => {
-  const T = new Tracker(L.route),
-    tr = L.trains?.[L.ti || 0];
-  T.vmax = tr?.bus && !tr.rail ? 36 : 97;
+  const T = new Tracker(L.route);
+  T.vmax = vmaxAt(parts(L), 0, busOf(L)); // by the part one sits in; kept up to date at every fix
   return T;
 };
 function spdTxt() {
@@ -413,6 +412,7 @@ function saveRide(now) {
       seenAt: [...R.seenAt],
       skip: [...R.skip],
       alerted: [...R.alerted],
+      offMiss: [...(R.offMiss || [])],
       win: R.win || '',
       back: !!R.back,
       km: R.km || 0,
@@ -443,7 +443,7 @@ async function resumeRide() {
   await startRide(false, true);
   const R = S.ride;
   if (!R) return;
-  for (const k of ['seen', 'skip', 'alerted']) R[k] = new Set(v[k] || []);
+  for (const k of ['seen', 'skip', 'alerted', 'offMiss']) R[k] = new Set(v[k] || []);
   R.seenAt = new Map(v.seenAt || []);
   R.win = v.win || '';
   R.back = !!v.back;
@@ -563,6 +563,7 @@ async function startRide(live, back = false) {
     seenAt: new Map(),
     skip: new Set(),
     alerted: new Set(),
+    offMiss: new Set(),
     browse: null,
     km: 0,
     back: false,
@@ -636,6 +637,7 @@ function onFix(f) {
   if (R.gpsOff) gpsState(null);
   if (R.live) liveFix(f);
   if (R.T) {
+    if (!R.live && R.legs[R.i]) R.T.vmax = vmaxAt(parts(R.legs[R.i]), R.T.s, busOf(R.legs[R.i])); // a leg by train and bus: each part its own limit
     R.T.fix(f);
     R.here = [f.lat, f.lon];
     // Started somewhere along the way: the first position finds the place on the line by itself. On a trip with
@@ -664,8 +666,34 @@ function onFix(f) {
       R.on = true;
       R.key = '';
     } // on (or right beside) the line: the ride really begins
-    if (R.T.deviated && R.on && !R.live && !R.busy) {
-      // detour: re-route on the stored network, no request needed
+    // Off the line. A bus: the planned route is kept and alerts pause until it is back (see detour() in ridelogic.js).
+    // A train: re-route on the stored tracks, or online.
+    const L0 = R.legs[R.i];
+    if (R.detI !== R.i) {
+      R.det = null;
+      R.detI = R.i;
+    }
+    const D = R.live
+      ? { act: null, st: null }
+      : detour(R.det, {
+          deviated: R.T.deviated && R.on,
+          bus: busAt(parts(L0), R.T.s, busOf(L0)),
+          s: R.T.s,
+          now: Date.now(),
+        });
+    R.det = D.st;
+    if (D.act === 'pause') {
+      R.msg = t('offBus');
+      R.key = '';
+    } else if (D.act === 'resume') {
+      for (const id of passedOff(L0.sights, D.from, R.T.s))
+        if (!R.seen.has(id)) {
+          R.offMiss.add(id);
+          R.alerted.add(id);
+        }
+      R.msg = '';
+      R.key = '';
+    } else if (D.act === 'reroute' && !R.busy) {
       R.busy = true;
       R.msg = t('offRoute');
       reroute(R.legs[R.i], [f.lat, f.lon], { prefs: prefs(), dem, cover })
@@ -684,7 +712,7 @@ function onFix(f) {
           R.busy = false;
           R.key = '';
         });
-    } else if (!R.T.deviated && R.msg && !R.busy) R.msg = '';
+    } else if (!R.T.deviated && R.msg && !R.busy && !R.det?.off) R.msg = '';
   }
   tick();
 }
@@ -1493,6 +1521,8 @@ function tick() {
       !isOff(V.L, x) &&
       !R.seen.has(x.id) &&
       !R.skip.has(x.id) &&
+      !R.offMiss?.has(x.id) &&
+      !R.det?.off &&
       !isDark(x, new Date(V.now))
     ) {
       R.seen.add(x.id);
@@ -1503,7 +1533,7 @@ function tick() {
   R.gps?.setMode(dt < 90 ? 'approach' : 'cruise'); // precise GPS only shortly before a sight
   // The next sight, about 30 s before it is in view. If the previous alert is still open, the new one waits as a line
   // at its foot.
-  const c = V.tun ? null : V.up.find(x => heard(x) && !R.alerted.has(x.id)),
+  const c = V.tun || R.det?.off ? null : V.up.find(x => heard(x) && !R.alerted.has(x.id)), // off the line on a bus: no alerts
     a = R.alert;
   let pending = null;
   if (c) {

@@ -3,6 +3,7 @@
 // ---------- start ----------
 (async () => {
   Object.assign(S.set, (await store.get('kv', 'set')) || {});
+  bstore.flush().catch(() => {}); // reads the list of remembered buildings (its size shows in "Your data") and drops what is over 90 days old
   // vibration and beep were one choice ('sound' = both, 'vibrate', 'silent'): carried over once into the two switches
   {
     const o = (await store.get('kv', 'set')) || {};

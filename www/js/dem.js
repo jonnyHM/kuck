@@ -86,20 +86,26 @@ export class Dem {
 }
 // Line of sight from a (eye ha metres above ground) to b (top hb metres above ground).
 // true = clear, false = terrain in the way, null = no terrain data.
-export function los(ele, a, ha, b, hb, n = 16) {
+// One look at the ground about every LOS_STEP metres (the terrain grid is about that fine), at least 16 looks.
+// `up(lat, lon)` may add what stands on the ground there (trees), in metres.
+const LOS_STEP = 100;
+export function los(ele, a, ha, b, hb, n, up) {
   const ea = ele(a[0], a[1]),
     eb = ele(b[0], b[1]);
   if (ea == null || eb == null) return null;
   const d = fastDist(a, b),
     z0 = ea + ha,
     z1 = eb + hb;
+  n ||= Math.max(16, Math.ceil(d / LOS_STEP));
   for (let k = 1; k < n; k++) {
     const t = k / n;
     if (d * t < 150 || d * (1 - t) < 100) continue; // the coarse grid cannot resolve cuttings next to the track
-    const e = ele(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+    const la = a[0] + (b[0] - a[0]) * t,
+      lo = a[1] + (b[1] - a[1]) * t,
+      e = ele(la, lo);
     if (e == null) continue;
     const bulge = (d * t * (d * (1 - t))) / (2 * 6371000); // earth curvature
-    if (e + bulge > z0 + (z1 - z0) * t) return false;
+    if (e + (up ? up(la, lo) : 0) + bulge > z0 + (z1 - z0) * t) return false;
   }
   return true;
 }

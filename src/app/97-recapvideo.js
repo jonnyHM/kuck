@@ -499,7 +499,7 @@ function drawPage(g, R, pg, tt, imgs) {
       g.font = yfont(500, 11);
       g.fillStyle = 'rgba(255,255,255,.85)';
       g.textAlign = 'center';
-      g.fillText(t2u(MONTH(m).replace('.', '')), x + bw / 2, bottom + 16);
+      g.fillText(t2u(MON3(m)), x + bw / 2, bottom + 16);
       g.textAlign = 'left';
     });
     bigNum(g, tt, R.trips, L, yNum, 96, 1400);

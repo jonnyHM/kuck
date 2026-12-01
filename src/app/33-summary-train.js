@@ -863,6 +863,8 @@ function availability(p, L) {
     ['avHills', L.terrain ? 'ok' : 'no'],
     ['avTexts', texting.has(p.id) ? 'wait' : p.texts === 'ok' ? 'ok' : 'no'],
     ['avExtras', ex],
+    // which sights houses hide: its own line, since it takes longer than the rivers and tunnels before it
+    ...(L.terrain ? [['avHouses', L.housed ? 'ok' : needsHide(L) && enriching.has(p.id) ? 'wait' : 'no']] : []),
   ];
   const why = [
     !hasTr && !L.trains?.length && 'avNoTrain',
@@ -875,7 +877,7 @@ function availability(p, L) {
   ].filter(Boolean);
   const ic = { ok: I.check, half: I.check, wait: '<i class="spin"></i>', no: '<i class="dash"></i>' },
     sts = items.map(x => x[1]);
-  const main = sts.slice(0, -1),
+  const main = sts.slice(0, 4), // rivers, tunnels and the houses check are extras: the trip works without them
     sum =
       main.includes('wait') || dl.busy(p.id)
         ? 'offLoading'

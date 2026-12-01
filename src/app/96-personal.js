@@ -202,6 +202,12 @@ const MONTH = m =>
   S.set.lang === 'lb'
     ? ['Jan.', 'Feb.', 'Mäe.', 'Abr.', 'Mee', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'][m]
     : new Date(2000, m, 1).toLocaleDateString(loc(), { month: 'short' });
+// the month in at most three letters for the bar chart, where twelve share the width of a phone (Sept -> Sep,
+// janv -> jan); French June and July keep four, since both start with "jui"
+const MON3 = m => {
+  const s = MONTH(m).replace('.', '');
+  return /^jui/i.test(s) ? s.slice(0, 4) : [...s].slice(0, 3).join('');
+};
 // the longest trip's line, fitted into 300 × 170 (its first and last stations as dots)
 function pathSVG(path) {
   if (!path || path.length < 2) return '';
@@ -241,7 +247,7 @@ function yearPages(R) {
     best = R.months.indexOf(mx);
   P.push({
     k: 'months',
-    html: `<div class="ymonths">${R.months.map((v, m) => `<div class="ym${m === best ? ' top' : ''}" style="--h:${v / mx};--i:${m}"><i></i><small>${esc(MONTH(m).replace('.', ''))}</small></div>`).join('')}</div>
+    html: `<div class="ymonths">${R.months.map((v, m) => `<div class="ym${m === best ? ' top' : ''}" style="--h:${v / mx};--i:${m}"><i></i><small>${esc(MON3(m))}</small></div>`).join('')}</div>
     <div class="ybig">${n(R.trips)}<h2 class="yw" style="--d:.6s">${esc(t('trips'))}</h2><p class="yw" style="--d:1.9s">${esc(t('ryBusiest', MONTHL(best), mx))}</p></div>`,
     share: [String(R.trips), t('trips')],
   });
@@ -733,4 +739,6 @@ Object.assign(globalThis.__kuck, {
   memPut,
   memClear,
   quotaText,
+  bstore,
+  go: (s, p) => go(s, p),
 }); // for the tests

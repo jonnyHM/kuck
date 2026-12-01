@@ -15,9 +15,12 @@ import {
   pointsToRoute,
   markWalls,
 } from './router.js';
-import { buildQuery, analyse } from './sights.js';
+import { buildQuery, analyse, routeKey, CATS } from './sights.js';
 import { osmExtras } from './osmq.js';
-import { houseCands, houseQuery, houseList, clearPoints } from './houses.js';
+import { houseCands, houseQueryOf, housePolys, houseList, clearMask, longRun } from './houses.js';
+import { areaMax, areaNote } from './learn.js';
+import { treeCands, treeRun } from './cover.js';
+import { TREE_LINES } from './config.js';
 
 async function finish(route, raw, ctx) {
   let ele = null;
@@ -380,14 +383,14 @@ export async function planLeg(from, to, ctx, step = () => {}) {
     scanned,
   };
   if (!mem) return leg;
-  // a stretch remembered before the houses check ran on it (or before it existed) gets the check now, once
+  // A remembered stretch not yet checked for houses is shown at once; the check follows in the background (needsHide).
   const out = await withExtras(
     leg,
     mem.raw.filter(e => e.extra),
     ctx,
     mem.flags || [],
   );
-  return mem.housed ? { ...out, housed: 1 } : houses(out, ctx);
+  return mem.housed >= HOUSED ? hidden(out, ctx, mem) : out;
 }
 // Background step: rivers alongside, vineyards, tunnels and bridges from the map servers. One short try over the
 // servers (given up after 25 s); the caller retries later with growing pauses, as the servers ask.
@@ -406,41 +409,252 @@ export async function enrichLeg(leg, ctx) {
     (e.tags?.highway && e.type === 'way') ||
     e.tags?.wall === 'noise_barrier' ||
     e.tags?.barrier === 'noise_barrier';
-  return houses(
-    await withExtras(
-      leg,
-      extra.filter(e => !isFlag(e)),
-      ctx,
-      compactRails(extra.filter(isFlag)),
-    ),
+  const out = await withExtras(
+    leg,
+    extra.filter(e => !isFlag(e)),
     ctx,
+    compactRails(extra.filter(isFlag)),
   );
+  return ctx.noHide ? out : hidden(out, ctx); // noHide: the caller runs the houses check for the whole trip at once
 }
-// Chosen sights that houses hide are replaced (see houses.js); at most two rounds. The verdict is kept on the place
-// (_blk).
-export async function houses(leg, ctx) {
-  const ele = ctx.dem?.ele;
-  if (!ele) return leg;
+// The two checks on the chosen sights that need extra data (buildings, land cover beyond the track), each once per
+// stretch: a remembered stretch that had one is not checked again.
+const HOUSE_WAIT = 20000; // ms per map server for the buildings (12 s was too short: an answer measured at 13 s was thrown away)
+const HOUSED = 2; // the houses check's version: stretches checked by an older one (to 1.5 km only) are checked again
+const HIDE_TRIES = 4;
+const NEAR_ONLY = true; // far from the track only buildings with a mapped height are asked for (see houseQuery)
+const AHEAD = 2; // the first buildings request also covers the replacements this many rounds ahead (see houses)
+const AREA_MAX = 30; // km2 of sight-line fans in one buildings request
+// Has this leg still to be checked for sights behind houses? (The buildings request can fail while everything else
+// worked; then the check is tried again later, HIDE_TRIES times in all.)
+export const needsHide = leg =>
+  leg.extras === 'done' && !!leg.terrain && !(leg.housed >= HOUSED) && !(leg.hideTries >= HIDE_TRIES);
+export async function hideLeg(leg, ctx) {
+  const out = await hidden(leg, ctx);
+  return out.housed >= HOUSED ? out : { ...out, hideTries: (leg.hideTries || 0) + 1 };
+}
+// the houses check could not be asked for this leg (the trip's shared request failed): one try is counted
+export const hideMissed = leg => ({ ...leg, hideTries: (leg.hideTries || 0) + 1 });
+async function hidden(leg, ctx, mem) {
+  leg = mem?.housed >= HOUSED ? { ...leg, housed: HOUSED } : await houses(leg, ctx);
+  return !(ctx.treeLines ?? TREE_LINES) || mem?.treed ? leg : trees(leg, ctx);
+}
+// Chosen sights behind woods on the sight line are replaced (see cover.js); at most two rounds. Like the houses check:
+// the verdict is kept on the place (_tre), and so is the clear part of a stretch (_clr, for this track).
+export async function trees(leg, ctx) {
+  const ele = ctx.dem?.ele,
+    cover = ctx.cover;
+  if (!ele || !cover) return leg;
   const done = new Set();
+  let net = 0;
   try {
     for (let round = 0; round < 2; round++) {
-      const cands = houseCands(leg, ele, done);
+      const cands = treeCands(leg, done);
       if (!cands.length) break;
-      const B = houseList((await overpass(houseQuery(leg, cands), 12000, 1, 40000)).elements),
-        gone = new Set();
+      net += await cover.ensureLines(leg.route, cands);
+      const gone = new Set(),
+        part = new Map(),
+        st = leg.route.step,
+        rk = routeKey(leg.route);
       for (const c of cands) {
         done.add(c.x.id);
-        if (!clearPoints(leg.route, c, B, ele)) gone.add(c.x.id);
+        const run = treeRun(leg.route, c, cover, ele, c.x.fx?.h || +c.x.tags?.height || CATS[c.x.cat]?.h || 12);
+        if (!run) gone.add(c.x.id);
+        else if (run.i0 > c.i0 || run.i1 < c.i1) part.set(c.x.id, [run.i0 * st, run.i1 * st, rk]);
       }
-      if (!gone.size) break;
-      for (const e of leg.raw) if (gone.has(e.type[0] + e.id)) e.tags = { ...e.tags, _blk: 1 };
+      if (!gone.size && !part.size) break;
+      for (const e of leg.raw) {
+        const id = e.type[0] + e.id;
+        if (gone.has(id)) e.tags = { ...e.tags, _tre: 1 };
+        else if (part.has(id)) e.tags = { ...e.tags, _clr: part.get(id) };
+      }
       const tr = leg.trains?.[leg.ti || 0];
       leg = { ...leg, ...(await finish(leg.route, withStops(leg.raw, tr), ctx)) };
     }
-    leg = { ...leg, housed: 1 }; // checked: a remembered copy of this stretch need not be checked again
+    leg = { ...leg, treed: 1, treeNet: net };
+  } catch {
+    /* no land cover there: as before */
+  }
+  return leg;
+}
+// Chosen sights that houses hide are replaced (see houses.js); at most three rounds, since a replacement can be hidden
+// too. The verdict is kept on the place (_blk), and so is the clear part of a stretch that houses hide only partly
+// (_clr, for this track).
+// Requests: the first one also covers the sights that would move up if all the chosen ones were hidden, two rounds
+// ahead (worked out first, without the net), so the later rounds need none. Measured on 22 real routes, same sights
+// chosen each way: 43 requests and 58.5 MB before (no looking ahead, whole fans, outlines with point numbers), 24 and
+// 39.8 MB now. (Skipping sights with no built-up ground in front, by the land-cover map, freed 2 of 197: not built.)
+// A trip of several legs asks once for all of them (tripHouses fills ctx.bld, which the legs then share).
+const fanKey = (leg, c) => routeKey(leg.route) + ':' + c.x.id;
+// What earlier checks left on the phone (bstore.js) is used first: a verdict, or the stored outlines. The app hands the
+// store in once (useHouseStore); ctx.bstore overrides it (null: none).
+let HS = null;
+export const useHouseStore = s => (HS = s);
+const storeOf = ctx => (ctx.bstore === undefined ? HS : ctx.bstore);
+const newPool = () => ({ B: [], fans: new Map(), know: new Map(), got: new Set(), asked: 0 });
+const isCov = (pool, leg, c) => {
+  const k = fanKey(leg, c),
+    f = pool.fans.get(k);
+  return pool.know.has(k) || (!!f && f[0] <= c.i0 && f[1] >= c.i1);
+};
+const recall = async (pool, leg, cands, bs) => {
+  const todo = bs ? cands.filter(c => !isCov(pool, leg, c)) : [];
+  if (!todo.length) return;
+  (await bs.recall(leg.route, todo)).forEach((r, i) => {
+    const c = todo[i],
+      k = fanKey(leg, c);
+    if (r.verdict) pool.know.set(k, r.verdict);
+    else if (r.B) {
+      if (!pool.got.has(r.B)) pool.B = pool.B.concat(r.B);
+      pool.got.add(r.B);
+      pool.fans.set(k, [c.i0, c.i1]);
+    }
+  });
+};
+// The area a request covers is limited (AREA_MAX): a server gives up on a query that takes it over 20 s, as measured
+// on a 1,061 km leg with 100 sights to judge (174 km2 in one request). Larger jobs go out in several requests.
+const fanKm2 = (l, c) => ((c.i1 - c.i0) * l.route.step * c.x.dmin) / 2e6;
+const askHouses = async (pool, parts, ctx, ele) => {
+  const near = (ctx.houseNear ?? NEAR_ONLY) ? ele : null,
+    max = ctx.houseArea ?? areaMax(AREA_MAX), // what the servers took before (learn.js)
+    bs = storeOf(ctx),
+    jobs = [[]];
+  let sum = 0;
+  for (const [l, cs] of parts)
+    for (const c of cs) {
+      const a = fanKm2(l, c);
+      if (sum + a > max && jobs.at(-1).length) {
+        jobs.push([]);
+        sum = 0;
+      }
+      sum += a;
+      const job = jobs.at(-1),
+        mine = job.find(x => x[0] === l) || job[job.push([l, []]) - 1];
+      mine[1].push(c);
+    }
+  // A job the servers give up on (too much for their 20 s) is cut in two and asked again, down to single sights.
+  const send = async job => {
+    const n = job.reduce((a, [, cs]) => a + cs.length, 0);
+    if (!n) return;
+    const km2 = job.reduce((a, [l, cs]) => a + cs.reduce((b, c) => b + fanKm2(l, c), 0), 0);
+    try {
+      const q = houseQueryOf(job.map(([l, cs]) => housePolys(l, cs, near))),
+        got = houseList((await overpass(q, HOUSE_WAIT, 1, 3 * HOUSE_WAIT)).elements);
+      pool.B = pool.B.concat(got);
+      if (ctx.houseArea == null) areaNote(km2, true, AREA_MAX);
+      await bs?.add(
+        job.flatMap(([l, cs]) => cs.map(c => ({ route: l.route, c }))),
+        got,
+      );
+    } catch (e) {
+      if (e?.cause?.remark && ctx.houseArea == null) areaNote(km2, false, AREA_MAX);
+      if (!e?.cause?.remark || n < 2) throw e;
+      const flat = job.flatMap(([l, cs]) => cs.map(c => [l, c])),
+        half = part => {
+          const out = [];
+          for (const [l, c] of part) (out.find(x => x[0] === l) || out[out.push([l, []]) - 1])[1].push(c);
+          return out;
+        };
+      await send(half(flat.slice(0, n >> 1)));
+      await send(half(flat.slice(n >> 1)));
+      return;
+    }
+    for (const [l, cs] of job) for (const c of cs) pool.fans.set(fanKey(l, c), [c.i0, c.i1]);
+    pool.asked++;
+  };
+  for (const job of jobs) await send(job);
+};
+// the chosen sights to judge, and those that would move up if they were all hidden (lv rounds ahead), without the net
+async function houseWants(leg, cands, lv, ctx, ele) {
+  const tr = leg.trains?.[leg.ti || 0],
+    hid = new Set();
+  let sim = leg,
+    out = cands;
+  for (let k = 0; k < lv; k++) {
+    const cs = houseCands(sim, ele).filter(c => !hid.has(c.x.id));
+    if (!cs.length) break;
+    for (const c of cs) hid.add(c.x.id);
+    const raw = sim.raw.map(e => (hid.has(e.type[0] + e.id) ? { ...e, tags: { ...e.tags, _blk: 1 } } : e));
+    sim = { ...sim, raw, ...(await finish(sim.route, withStops(raw, tr), ctx)) };
+    out = out.concat(houseCands(sim, ele).filter(c => !hid.has(c.x.id) && !out.some(m => m.x.id === c.x.id)));
+  }
+  return out;
+}
+// One buildings request for all the legs of a trip that still need the check: returns what houses() then uses
+// (ctx.bld), or null when fewer than two legs have a sight to judge. Throws when the map servers do not answer.
+export async function tripHouses(legs, ctx) {
+  const ele = ctx.dem?.ele;
+  if (!ele) return null;
+  const parts = [],
+    pool = newPool(),
+    bs = storeOf(ctx),
+    lv = Math.min(2, +(ctx.houseAhead ?? AHEAD));
+  let n = 0;
+  for (const leg of legs) {
+    const cands = houseCands(leg, ele);
+    if (!cands.length) continue;
+    n++;
+    await recall(pool, leg, cands, bs);
+    if (!cands.some(c => !isCov(pool, leg, c))) continue; // all known from before
+    const want = await houseWants(leg, cands, lv, ctx, ele);
+    await recall(pool, leg, want, bs);
+    parts.push([leg, want.filter(c => !isCov(pool, leg, c))]);
+  }
+  if (n < 2) return null;
+  if (parts.length > 1) await askHouses(pool, parts, ctx, ele); // a single leg left over asks for itself
+  return pool;
+}
+export async function houses(leg, ctx) {
+  const ele = ctx.dem?.ele;
+  if (!ele) return leg;
+  const tr = leg.trains?.[leg.ti || 0],
+    pool = ctx.bld || newPool(),
+    bs = storeOf(ctx),
+    was = pool.asked;
+  const done = new Set();
+  try {
+    for (let round = 0; round < 3; round++) {
+      const cands = houseCands(leg, ele).filter(c => !done.has(c.x.id));
+      if (!cands.length) break;
+      await recall(pool, leg, cands, bs);
+      const miss = cands.filter(c => !isCov(pool, leg, c));
+      if (miss.length) {
+        const lv = pool.asked ? 0 : Math.min(2 - round, +(ctx.houseAhead ?? AHEAD));
+        let want = lv > 0 ? await houseWants(leg, miss, lv, ctx, ele) : miss;
+        await recall(pool, leg, want, bs);
+        want = want.filter(c => !isCov(pool, leg, c));
+        await askHouses(pool, [[leg, want]], ctx, ele);
+      }
+      const gone = new Set(),
+        part = new Map(),
+        st = leg.route.step,
+        rk = routeKey(leg.route);
+      for (const c of cands) {
+        done.add(c.x.id);
+        const v = pool.know.get(fanKey(leg, c)); // known from an earlier check of this sight from this track
+        let run;
+        if (v) run = v === 'clear' ? { i0: c.i0, i1: c.i1 } : null;
+        else {
+          const m = clearMask(leg.route, c, pool.B, ele);
+          bs?.learn(leg.route, c, m);
+          run = longRun(m, c.i0);
+        }
+        if (!run) gone.add(c.x.id);
+        else if (run.i0 > c.i0 || run.i1 < c.i1) part.set(c.x.id, [run.i0 * st, run.i1 * st, rk]);
+      }
+      if (!gone.size && !part.size) break;
+      for (const e of leg.raw) {
+        const id = e.type[0] + e.id;
+        if (gone.has(id)) e.tags = { ...e.tags, _blk: 1 };
+        else if (part.has(id)) e.tags = { ...e.tags, _clr: part.get(id) };
+      }
+      leg = { ...leg, ...(await finish(leg.route, withStops(leg.raw, tr), ctx)) };
+    }
+    leg = { ...leg, housed: HOUSED, houseAsked: pool.asked - was }; // checked: a remembered copy of this stretch need not be checked again
   } catch {
     /* no building data: as before */
   }
+  await bs?.flush().catch(() => {});
   return leg;
 }
 // rivers, lakes and vineyards (extra) and the tracks and roads that mark tunnels, bridges and walls (flags) join the leg

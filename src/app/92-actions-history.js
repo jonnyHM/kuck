@@ -176,6 +176,8 @@ Object.assign(ACT, {
     unNote(7, ...AHEAD);
     store.del('kv', 'ride').catch(() => {});
     go('summary'); // ended: nothing to continue
+    // ridden to its end: the saved route was for this departure, so it leaves Saved routes (the trip itself goes to History)
+    if (S.sum.arrived && S.plan?.id) dropPlan(S.plan.id).catch(() => {});
   },
   async saveTrip() {
     await saveSum();

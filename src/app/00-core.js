@@ -6,6 +6,8 @@ import * as music from './music.js';
 import { t, setLang, LOCALE, tIn, VLANGS } from './i18n.js';
 import { LANGS, NAME, VERSION, SOURCE_URL } from './config.js';
 import { legal } from './legal.js';
+import { houseStore } from './bstore.js';
+import { learned } from './learn.js';
 import { store } from './store.js';
 import * as net from './net.js';
 import {
@@ -17,6 +19,11 @@ import {
   switchModes,
   laterTrains,
   enrichLeg,
+  hideLeg,
+  hideMissed,
+  tripHouses,
+  useHouseStore,
+  needsHide,
   mapLeg,
   railsLeg,
   retimeLeg,
@@ -35,6 +42,7 @@ import { Dem } from './dem.js';
 import { Cover } from './cover.js';
 import { CAT_KEYS, select, seatAdvice } from './sights.js';
 import { Tracker, gps } from './tracker.js';
+import { busAt, vmaxAt, railRevs, detour, passedOff } from './ridelogic.js';
 import { sunAlt, sunTimes, DARK_ALT } from './sun.js';
 import { bearing, fastDist } from './geo.js';
 
@@ -180,6 +188,13 @@ const S = {
 };
 const dem = new Dem(store),
   cover = new Cover(store);
+// What the houses check keeps on the phone (outlines and verdicts), up to the size chosen in "Your data".
+const BLD_MAX = '50', // MB by default: about 150 legs, measured at 0.32 MB per leg on 23 real routes
+  bstore = houseStore(
+    { get: k => store.get('kv', k), put: (k, v) => store.put('kv', k, v), del: k => store.del('kv', k) },
+    { cap: () => (+(S.set.bldMax ?? BLD_MAX) || 0) * 1e6 },
+  );
+useHouseStore(bstore);
 const prefs = () => ({
   cats: S.set.cats,
   density: S.set.density,
@@ -274,17 +289,22 @@ function partBest(L, P, when) {
   return { n: xs.length, best: c.R > c.L ? 'R' : c.L > c.R ? 'L' : null };
 }
 // Where this leg's train changes direction, and the sights' sides as seen from one seat kept for the whole leg. Buses
-// have none.
-const revs = L =>
-  (tr => tr?.bus && !tr.rail)(L.trains?.[L.ti || 0])
-    ? []
-    : L.trains?.[L.ti || 0] || L.ti === -1
-      ? reversals(
-          L.route,
-          L.stops,
-          changes(L).map(c => c.name),
-        )
-      : [];
+// have none: on a leg ridden partly by bus, only the changes of direction on its rail parts count.
+const revs = L => {
+  if (!(L.trains?.[L.ti || 0] || L.ti === -1)) return [];
+  const P = parts(L),
+    whole = busOf(L);
+  if (whole && !P.some(p => !p.bus)) return [];
+  return railRevs(
+    reversals(
+      L.route,
+      L.stops,
+      changes(L).map(c => c.name),
+    ),
+    P,
+    whole,
+  );
+};
 const seatSide = (x, rv) =>
   x.side === 'B' || rv.filter(s => s < x.s0).length % 2 === 0 ? x.side : x.side === 'L' ? 'R' : 'L';
 // sights the user switched off for this leg ("Skip this sight"): still listed, never announced, not counted

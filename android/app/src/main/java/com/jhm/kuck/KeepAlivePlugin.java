@@ -53,11 +53,6 @@ public class KeepAlivePlugin extends Plugin {
         JSObject r = new JSObject(); r.put("icon", k); call.resolve(r);
     }
 
-    // true only in the debug build (the APK for testing): lets the tester unlock the supporter looks without paying
-    @PluginMethod
-    public void debug(PluginCall call) {
-        JSObject r = new JSObject(); r.put("debug", BuildConfig.DEBUG); call.resolve(r);
-    }
 
     @PluginMethod
     public void stop(PluginCall call) {

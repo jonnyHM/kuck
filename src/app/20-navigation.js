@@ -241,8 +241,7 @@ function playLists(old) {
       if (Math.abs(dy) > 1)
         e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 320, easing: ease });
       if (o.off !== e.classList.contains('off')) {
-        e.classList.add(o.off ? 'unstrike' : 'strike');
-        setTimeout(() => e.classList.remove('strike', 'unstrike'), 500);
+        strike(e, !o.off);
       }
     } else
       e.animate(
@@ -374,5 +373,40 @@ const seg = (k, opts, cur) =>
 // what is heard at a sight: voice and melody, one of them, or neither (kept as two settings: speak, music)
 const tellMode = () =>
   S.set.speak ? (S.set.music !== 'off' ? 'both' : 'voice') : S.set.music !== 'off' ? 'melody' : 'off';
+// bytes as megabytes with one decimal in the app's language (0.3 MB, 12 MB)
+const mbText = b => (b >= 9.95e6 ? Math.round(b / 1e6) : Math.round(b / 1e5) / 10).toLocaleString(S.set.lang) + ' MB';
 const toggle = (k, title, sub) =>
   `<label class="opt"><span><b>${t(title)}</b><small>${t(sub)}</small></span><input type="checkbox" data-k="${k}" ${S.set[k] ? 'checked' : ''}></label>`;
+// A row skipped: a line is drawn through its name from the left; included again: the line draws back. The line is the
+// real strike-through of a copy of the name laid over it and uncovered bit by bit, so it ends exactly where the
+// lasting one is (a separate line across the row overshot the name and then jumped back).
+function strike(li, on) {
+  const g = li.querySelector('.g');
+  if (!g) return;
+  const c = g.cloneNode(true);
+  c.querySelectorAll('small').forEach(x => x.remove());
+  c.className = 'strk';
+  c.setAttribute('aria-hidden', 'true');
+  // how far the name reaches: the widest line of its text
+  const r = document.createRange(),
+    box = g.getBoundingClientRect();
+  let w = 0;
+  for (const n of g.childNodes) {
+    if (n.nodeName === 'SMALL') continue;
+    r.selectNode(n);
+    for (const q of r.getClientRects()) w = Math.max(w, q.right - box.left);
+  }
+  const hide = Math.max(0, box.width - w),
+    cut = x => `inset(-4px ${x}px -4px 0)`;
+  g.append(c);
+  li.classList.add('strike');
+  const frames = [{ clipPath: cut(box.width) }, { clipPath: cut(hide) }];
+  c.animate(on ? frames : frames.reverse(), {
+    duration: on ? 380 : 300,
+    easing: on ? 'cubic-bezier(0.3, 0.7, 0.3, 1)' : 'cubic-bezier(0.5, 0, 0.8, 0.4)',
+    fill: 'both',
+  }).onfinish = () => {
+    c.remove();
+    li.classList.remove('strike');
+  };
+}

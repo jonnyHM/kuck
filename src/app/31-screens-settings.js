@@ -159,13 +159,26 @@ Object.assign(VIEW, {
     <button class="pill dark wide mt" data-a="backup">${t('backupDo')}</button>
     <button class="pill line wide" data-a="restorePick">${t('restoreDo')}</button><input type="file" id="bkfile" accept=".json,application/json" hidden>
     <div class="mt">${toggle('previews', 'prevOpt', 'prevSub')}</div>
+    <div class="cap mt">${t('bldCap')}</div>${seg(
+      'bldMax',
+      [
+        ['0', t('bldOff')],
+        ['20', '20 MB'],
+        ['50', '50 MB'],
+        ['100', '100 MB'],
+        ['200', '200 MB'],
+      ],
+      String(S.set.bldMax ?? BLD_MAX),
+    )}
+    <p class="note left">${t('bldSub', mbText(bstore.usedNow()))}</p>
+    ${bstore.usedNow() ? `<button class="pill line wide" data-a="bldClear">${t('bldClear')}</button>` : ''}
     <div class="grow"></div><p class="note left">${t('dataNote')}</p>`;
   },
   about() {
     // the copyright year is this year, read when the page is shown (an old version shows the current year too)
     const who = 'Jonathan Hadji-Minaglou';
     return `${top(t('aboutApp'), 'settings')}
-    <div class="abcard mt"><b>${NAME}${S.set.sup ? ` <span class="supmini">${I.heart}</span>` : ''}</b><small data-a="verTap">${t('version')} ${VERSION}</small><p>${t('madeBy', who)}</p><a href="https://www.fmr.lu" target="_blank" rel="noopener">www.fmr.lu</a></div>
+    <div class="abcard mt"><b>${NAME}${S.set.sup ? ` <span class="supmini">${I.heart}</span>` : ''}</b><small>${t('version')} ${VERSION}</small><p>${t('madeBy', who)}</p><a href="https://www.fmr.lu" target="_blank" rel="noopener">www.fmr.lu</a></div>
     <button class="opt mt" data-a="go" data-to="terms"><span><b>${t('termsT')}</b></span><em>›</em></button>
     <button class="opt" data-a="go" data-to="privacy"><span><b>${t('privacyT')}</b></span><em>›</em></button>
     <button class="opt" data-a="go" data-to="licences"><span><b>${t('licences')}</b></span><em>›</em></button>

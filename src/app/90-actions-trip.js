@@ -268,7 +268,7 @@ const ACT = {
       S.legI = 0;
       S.dep = null;
       go('trip');
-      if (p.legs.some(l => l.extras === 'pending')) enrichPlan(p.id);
+      if (p.legs.some(legTodo)) enrichPlan(p.id);
       if (needsTexts(p)) textsPlan(p.id);
     }
   },
@@ -440,7 +440,7 @@ const ACT = {
       go('trip', false);
       drawTrains();
       afterPick(id, i);
-      if (N.extras === 'pending') enrichPlan(id);
+      if (legTodo(N)) enrichPlan(id);
     } catch (e) {
       S.busy = false;
       drawTrains();
