@@ -2,10 +2,31 @@
 // Part of the app's main script: all parts share one scope and are joined in name order by tools/build.mjs.
 Object.assign(ACT, {
   // the stored buildings and what the app learned about the map servers are deleted
-  async bldClear() {
-    await bstore.clear();
-    learned.clear();
-    go(S.screen, false);
+  bldClear() {
+    ask(
+      t('bldClearQ', mbText(bstore.usedNow())),
+      t('bldClearYes'),
+      async () => {
+        await bstore.clear();
+        learned.clear();
+        go(S.screen, false);
+      },
+      t('keepIt'),
+      'trash',
+    );
+  },
+  // the remembered routes (places found along a line, with their checks) are deleted; trips and history stay
+  memForget() {
+    ask(
+      t('memForgetQ', memN),
+      t('memForgetYes'),
+      async () => {
+        await memClear();
+        go(S.screen, false);
+      },
+      t('keepIt'),
+      'trash',
+    );
   },
   set(el) {
     const lang = el.dataset.k === 'lang' && S.set.lang !== el.dataset.v;
@@ -25,6 +46,7 @@ Object.assign(ACT, {
     if (el.dataset.k === 'music' && el.dataset.v !== 'off') S.set.mlevel = el.dataset.v; // calm or full is remembered while the melody is off
     S.set[el.dataset.k] = el.dataset.v;
     if (el.dataset.k === 'theme') applyTheme();
+    if (el.dataset.k === 'density') rechooseSoon();
     if (el.dataset.k === 'bldMax')
       setTimeout(() => bstore.flush().then(() => S.screen === 'data' && go('data', false)), 0); // a lower limit makes room at once
     if (lang) {
@@ -61,5 +83,6 @@ Object.assign(ACT, {
     S.set.cats[k] = ((S.set.cats[k] || 0) + 1) % 3;
     saveSet();
     go('filters', false);
+    rechooseSoon();
   },
 });

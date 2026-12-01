@@ -740,5 +740,9 @@ Object.assign(globalThis.__kuck, {
   memClear,
   quotaText,
   bstore,
+  planOf: id => planOf(id),
+  ticketHTML: m => ticketHTML(m),
+  kv: { get: k => store.get('kv', k), put: (k, v) => store.put('kv', k, v) },
+  memCount: () => memCount(),
   go: (s, p) => go(s, p),
 }); // for the tests

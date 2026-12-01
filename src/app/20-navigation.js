@@ -374,7 +374,10 @@ const seg = (k, opts, cur) =>
 const tellMode = () =>
   S.set.speak ? (S.set.music !== 'off' ? 'both' : 'voice') : S.set.music !== 'off' ? 'melody' : 'off';
 // bytes as megabytes with one decimal in the app's language (0.3 MB, 12 MB)
-const mbText = b => (b >= 9.95e6 ? Math.round(b / 1e6) : Math.round(b / 1e5) / 10).toLocaleString(S.set.lang) + ' MB';
+const mbText = b =>
+  b > 0 && b < 5e4
+    ? '< ' + (0.1).toLocaleString(S.set.lang) + ' MB' // something stored, but less than 0.1 MB: not "0 MB"
+    : (b >= 9.95e6 ? Math.round(b / 1e6) : Math.round(b / 1e5) / 10).toLocaleString(S.set.lang) + ' MB';
 const toggle = (k, title, sub) =>
   `<label class="opt"><span><b>${t(title)}</b><small>${t(sub)}</small></span><input type="checkbox" data-k="${k}" ${S.set[k] ? 'checked' : ''}></label>`;
 // A row skipped: a line is drawn through its name from the left; included again: the line draws back. The line is the

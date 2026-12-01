@@ -209,6 +209,7 @@ document.addEventListener('change', e => {
   if (k && e.target.type === 'checkbox') {
     S.set[k] = e.target.checked;
     saveSet();
+    if (k === 'repeat' || k === 'towns') rechooseSoon();
     if (k === 'speak' && S.screen === 'sound') go('sound', false);
     if (k === 'awake') awake(e.target.checked);
     if (k === 'notes') {

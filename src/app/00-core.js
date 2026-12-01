@@ -20,6 +20,8 @@ import {
   laterTrains,
   enrichLeg,
   hideLeg,
+  rechoose,
+  choiceKey,
   hideMissed,
   tripHouses,
   useHouseStore,

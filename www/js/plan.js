@@ -15,13 +15,25 @@ import {
   pointsToRoute,
   markWalls,
 } from './router.js';
-import { buildQuery, analyse, routeKey, CATS } from './sights.js';
+import { buildQuery, analyse, routeKey, CATS, CAT_KEYS } from './sights.js';
 import { osmExtras } from './osmq.js';
 import { houseCands, houseQueryOf, housePolys, houseList, clearMask, longRun } from './houses.js';
 import { areaMax, areaNote } from './learn.js';
 import { treeCands, treeRun } from './cover.js';
 import { TREE_LINES } from './config.js';
 
+// The settings that decide which sights are chosen. Each leg keeps the key it was chosen with (choice); when the
+// settings change, rechoose() chooses again from the places the leg already has.
+export const choiceKey = prefs =>
+  JSON.stringify([
+    CAT_KEYS.map(k => prefs.cats?.[k] || 0).join(''),
+    prefs.density || 'normal',
+    prefs.variety !== false,
+    prefs.towns !== false,
+  ]);
+// the categories switched off: their places are not asked for (Wikidata at planning, the map in the background step)
+const offOf = prefs => CAT_KEYS.filter(k => prefs.cats?.[k] === 2);
+const X_CATS = ['rivers', 'viaducts', 'lakes', 'sea', 'vineyards', 'windfarms']; // asked in the background step (enrichLeg)
 async function finish(route, raw, ctx) {
   let ele = null;
   try {
@@ -39,7 +51,7 @@ async function finish(route, raw, ctx) {
       /* no land cover */
     }
   const res = await analyseOff(route, raw, ele, ctx);
-  return { route, ...res, terrain: !!ele };
+  return { route, ...res, terrain: !!ele, choice: choiceKey(ctx.prefs) };
 }
 // In the app: in a worker (falls back to here if workers are missing or fail). In tests (Node): here.
 let worker = null,
@@ -219,7 +231,8 @@ export async function fillLeg(leg, ctx, step) {
   const f = await fill(leg, leg.route, ctx, step),
     tr = leg.trains?.[leg.ti || 0];
   if (f.gapKm) throw new Error('offline');
-  return { ...leg, ...(await namedFinish(leg.route, f.raw, tr, ctx)), ...f };
+  const offAsk = [...new Set([...(leg.offAsk || []), ...offOf(ctx.prefs)])]; // the gaps were asked with today's settings
+  return { ...leg, ...(await namedFinish(leg.route, f.raw, tr, ctx)), ...f, offAsk };
 }
 
 // "My train isn't listed": no request, instant. The leg keeps the track of the listed trains' line (an unlisted train
@@ -381,6 +394,7 @@ export async function planLeg(from, to, ctx, step = () => {}) {
     ...(ctx.part ? { part: 1 } : {}),
     extras: 'pending',
     scanned,
+    offAsk: mem ? ctx.mem.offAsk || offOf(ctx.prefs) : offOf(ctx.prefs),
   };
   if (!mem) return leg;
   // A remembered stretch not yet checked for houses is shown at once; the check follows in the background (needsHide).
@@ -415,7 +429,35 @@ export async function enrichLeg(leg, ctx) {
     ctx,
     compactRails(extra.filter(isFlag)),
   );
+  out.offX = offOf(ctx.prefs);
   return ctx.noHide ? out : hidden(out, ctx); // noHide: the caller runs the houses check for the whole trip at once
+}
+// The sights chosen again after a change of the settings (categories, how many, variety, towns), from the places the
+// leg already has: no request. Only a category switched on that was off when the places were asked for needs one
+// Wikidata search along the track for it (and, for rivers, lakes, vineyards and wind farms, the background step again).
+// Throws when that search fails, or when the terrain is not on the phone: the leg is then kept as it is.
+export async function rechoose(leg, ctx) {
+  const off = offOf(ctx.prefs),
+    add = (leg.offAsk || []).filter(k => !off.includes(k)),
+    tr = leg.trains?.[leg.ti || 0];
+  let raw = leg.raw;
+  if (add.length) {
+    const only = Object.fromEntries(CAT_KEYS.map(k => [k, add.includes(k) ? 0 : 2])),
+      more = await wikidataSights(leg.route, ctx.lang || 'en', only),
+      have = new Set(raw.map(e => e.type + e.id));
+    raw = [...raw, ...more.filter(e => !have.has(e.type + e.id))];
+  }
+  const res = await namedFinish(leg.route, raw, tr, ctx);
+  if (leg.terrain && !res.terrain) throw new Error('terrain');
+  const out = { ...leg, ...res, raw, offAsk: (leg.offAsk || []).filter(k => off.includes(k)) };
+  if (leg.extras === 'done' && (leg.offX || []).some(k => X_CATS.includes(k) && !off.includes(k)))
+    out.extras = 'pending';
+  // a sight chosen now that was not before has not had the houses check (remembered buildings answer most of it)
+  if (res.sights.some(x => !leg.sights?.some(o => o.id === x.id))) {
+    out.housed = 0;
+    out.hideTries = 0;
+  }
+  return out;
 }
 // The two checks on the chosen sights that need extra data (buildings, land cover beyond the track), each once per
 // stretch: a remembered stretch that had one is not checked again.
@@ -645,7 +687,8 @@ export async function houses(leg, ctx) {
       if (!gone.size && !part.size) break;
       for (const e of leg.raw) {
         const id = e.type[0] + e.id;
-        if (gone.has(id)) e.tags = { ...e.tags, _blk: 1 };
+        if (gone.has(id))
+          e.tags = { ...e.tags, _blk: rk }; // hidden from this track; another bus or train judges it again
         else if (part.has(id)) e.tags = { ...e.tags, _clr: part.get(id) };
       }
       leg = { ...leg, ...(await finish(leg.route, withStops(leg.raw, tr), ctx)) };
@@ -684,7 +727,16 @@ export async function useTrain(leg, i, ctx, step, later = false) {
     f = await fill(leg, route, ctx, step, later);
   const res =
     f.raw !== leg.raw ? await namedFinish(route, f.raw, tr, ctx) : await finish(route, withStops(f.raw, tr), ctx);
-  return { ...leg, ...res, ...f, ti: i, ...(tr.bus && !leg.roads ? { extras: 'pending' } : {}) }; // a bus: road tunnels and bridges are fetched after
+  const moved = routeKey(route) !== routeKey(leg.route); // another line: the houses check is done again for this track
+  return {
+    ...leg,
+    ...res,
+    ...f,
+    ti: i,
+    offAsk: [...new Set([...(leg.offAsk || []), ...(f.raw !== leg.raw ? offOf(ctx.prefs) : [])])],
+    ...(moved ? { housed: 0, hideTries: 0 } : {}),
+    ...(tr.bus && !leg.roads ? { extras: 'pending' } : {}), // a bus: road tunnels and bridges are fetched after
+  };
 }
 // Trains only, buses and coaches only, or both (one request). The first connection found is taken.
 export async function switchModes(leg, modes, ctx) {

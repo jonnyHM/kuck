@@ -268,6 +268,7 @@ const ACT = {
       S.legI = 0;
       S.dep = null;
       go('trip');
+      if (choiceOld(p)) rechoosePlan(p.id); // planned with other settings: chosen again (then texts and checks follow)
       if (p.legs.some(legTodo)) enrichPlan(p.id);
       if (needsTexts(p)) textsPlan(p.id);
     }

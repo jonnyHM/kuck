@@ -1068,6 +1068,46 @@ const needsTexts = p =>
   p.texts !== 'ok' ||
   p.textsLang !== S.set.lang ||
   p.legs.some(L => L.sights.some(x => wikiKey(x) && p.wiki[wikiKey(x)]?.[S.set.lang] === undefined));
+// A trip planned with other settings (categories, how many sights, variety, towns) chooses its sights again, from the
+// places it already has (see rechoose). Not during a ride on it. A leg that cannot be redone now (a category switched
+// on needs a search and the phone is offline, or the terrain is missing) keeps its sights and is tried next time.
+const choiceOld = p => p.legs.some(l => l.choice !== choiceKey(prefs()));
+const choosing = new Set();
+// after a settings change: the open trip at once (a short pause lets several taps settle), the saved ones when the app
+// next comes back (resumeAll) or when they are opened
+let rechooseT = 0;
+function rechooseSoon() {
+  clearTimeout(rechooseT);
+  rechooseT = setTimeout(() => S.plan && rechoosePlan(S.plan.id), 700);
+}
+async function rechoosePlan(id) {
+  if (choosing.has(id) || (S.ride && !S.ride.live && S.plan?.id === id)) return;
+  choosing.add(id);
+  try {
+    const p = await planOf(id);
+    if (!p || !choiceOld(p)) return;
+    const ctx = { prefs: prefs(), dem, cover, lang: S.set.lang },
+      key = choiceKey(ctx.prefs);
+    let changed = false;
+    for (let i = 0; i < p.legs.length; i++) {
+      if (p.legs[i].choice === key) continue;
+      try {
+        p.legs[i] = await rechoose(p.legs[i], ctx);
+        changed = true;
+      } catch {
+        /* kept as it was; tried again when the trip is opened or the app comes back */
+      }
+    }
+    if (!changed || choiceKey(prefs()) !== key) return; // the settings changed again meanwhile: the next call does it
+    const q = S.plan?.id === id ? Object.assign(S.plan, { legs: p.legs }) : p;
+    await savePlan(q);
+    if (S.screen === 'trip' && S.plan?.id === id && sheetEl.hidden) go('trip', false);
+    if (needsTexts(q)) textsPlan(id);
+    if (q.legs.some(legTodo)) enrichPlan(id);
+  } finally {
+    choosing.delete(id);
+  }
+}
 // a leg whose background step is not finished: rivers and tunnels, or the houses check
 const legTodo = l => l.extras === 'pending' || needsHide(l);
 async function enrichPlan(id, wait = 0, tries = 0) {
@@ -1153,6 +1193,7 @@ async function resumeAll() {
       if (!e.todo && e.todo !== undefined) continue;
       const p = await planOf(e.id);
       if (!p) continue;
+      if (choiceOld(p)) await rechoosePlan(p.id);
       if (needsTexts(p)) await textsPlan(p.id);
       if (p.legs.some(legTodo)) await enrichPlan(p.id);
       const q = await planOf(e.id);
@@ -1212,11 +1253,16 @@ async function memPut(p) {
   }
   for (const x of idx.slice(MEM_MAX)) await store.del('kv', 'mem:' + x.k);
   await store.put('kv', 'mem', idx.slice(0, MEM_MAX));
+  memN = Math.min(idx.length, MEM_MAX);
 }
 async function memClear() {
   for (const x of (await store.get('kv', 'mem')) || []) await store.del('kv', 'mem:' + x.k);
   await store.put('kv', 'mem', []);
+  memN = 0;
 }
+// how many routes are remembered (shown in "Your data"); read at start, kept up to date by memPut and memClear
+let memN = 0;
+const memCount = async () => (memN = ((await store.get('kv', 'mem')) || []).length);
 async function oldRails(a, b) {
   // the same leg was planned before: reuse its stored rail network (saves one request)
   for (const p of S.plans)

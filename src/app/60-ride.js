@@ -72,7 +72,7 @@ function tripLine(again) {
   if (!R || R.live) return;
   const V = rideView(),
     late = V?.late || 0,
-    lateMin = Math.round(late / 60000);
+    lateMin = Math.round(Math.max(0, late) / 60000);
   let n = 0; // row number over all legs: the rows come in one after the other
   const legs = R.legs
     .map((L, k) => {
@@ -492,7 +492,7 @@ async function noteAhead() {
   if (Date.now() - (R.aheadAt || 0) < 60000) return;
   R.aheadAt = Date.now();
   const V = rideView(R),
-    late = Math.max(0, R.late || 0),
+    late = lagOf(R.late),
     now = Date.now();
   const at = x =>
     V.L.trains?.[V.L.ti || 0] && !R.sim
@@ -829,7 +829,7 @@ function rideView() {
   const trE = !R.sim && !R.live && trn && Math.abs(Date.parse(trn.dep) - now) < 6 * 3600e3;
   // The delay is at least how far the clock is past the timetable here, so a late start does not show every sight as
   // due (0:00).
-  const lag = trE ? Math.max(0, now - timeAt(L, s), R.late || 0) : 0;
+  const lag = trE ? lagAt(L, s, now) : 0;
   const reachAt = x =>
     x.s0 <= s ? now : trE ? Math.max(now, timeAt(L, x.s0) + lateTo(L, s, x.s0, lag)) : now + ((x.s0 - s) / ve) * 1000;
   const up = L.sights.filter(
@@ -883,9 +883,14 @@ function rideView() {
   if (tr && v >= 3 && s > 800) {
     const d = now - timeAt(L, s);
     R.late = R.late == null ? d : R.late * 0.85 + d * 0.15;
+    if (R.late < EARLY && !(R.early ||= {})[R.i]) {
+      R.early[R.i] = 1; // once per leg: the times shown now follow the earlier connection
+      toast(`<span>${t('earlyNote')}</span>`);
+      setTimeout(() => toast(), 4000);
+    }
   }
-  const late = tr ? Math.max(0, now - timeAt(L, s), R.late || 0) : 0,
-    lateMin = Math.round(late / 60000);
+  const late = tr ? lagAt(L, s, now) : 0,
+    lateMin = Math.round(Math.max(0, late) / 60000);
   const eta = c => Date.parse(c.arr) + late;
   const chg0 = R.live
     ? null
@@ -995,9 +1000,18 @@ function rideView() {
 }
 // Timetable time at a point of the leg: between the stops' own times, else between departure and arrival.
 // where the timetable (plus the delay) says the train is now; null without today's train
+// How far the ride runs behind the timetable at s (ms). Ahead of it counts too, as a negative value, once the measured
+// delay is below EARLY: an earlier bus or train than the planned one, of the same line. Smaller gaps come from the
+// timetable itself (times between two stops are estimated), so they are left out.
+const EARLY = -120000;
+const lagOf = m => (m < EARLY ? m : Math.max(0, m || 0));
+function lagAt(L, s, now) {
+  const m = S.ride?.late || 0;
+  return m < EARLY ? m : Math.max(0, now - timeAt(L, s), m);
+}
 function sByTime(L) {
   const tr = L?.trains?.[L.ti || 0],
-    now = Date.now() - Math.max(0, S.ride?.late || 0);
+    now = Date.now() - lagOf(S.ride?.late);
   if (!tr || now < Date.parse(tr.dep) || now > Date.parse(tr.arr) + 3600e3) return null;
   let a = 0,
     b = L.route.len;
@@ -1011,6 +1025,7 @@ function sByTime(L) {
 // The delay that is left at x: the wait at each change on the way there takes it up (3 min late with 12 min to change:
 // the next bus still leaves on time).
 function lateTo(L, s, x, late) {
+  if (late < 0) return chgAhead(L, s, x) ? 0 : late; // ahead: until the next change, where one waits for the connection
   if (!(late > 0)) return 0;
   for (const c of changes(L)) if (c.s > s + 150 && c.s < x) late = Math.max(0, late - Math.max(0, c.mins) * 60000);
   return late;
@@ -1431,7 +1446,10 @@ function renderRide(force) {
   // minutes left: by the timetable plus the delay on today's train (moving or not); otherwise by the speed of the last minutes
   const trn = V.L.trains?.[V.L.ti || 0],
     byTable = V.tr
-      ? Math.max(0, (Date.parse(V.tr.arr) + V.late - Date.now()) / 60000)
+      ? Math.max(
+          0,
+          (Date.parse(V.tr.arr) + (V.late < 0 ? lateTo(V.L, V.s, V.L.route.len, V.late) : V.late) - Date.now()) / 60000,
+        )
       : trn && V.v < 3
         ? Math.max(0, (new Date(trn.arr) - Date.now()) / 60000)
         : null;

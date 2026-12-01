@@ -172,6 +172,8 @@ Object.assign(VIEW, {
     )}
     <p class="note left">${t('bldSub', mbText(bstore.usedNow()))}</p>
     ${bstore.usedNow() ? `<button class="pill line wide" data-a="bldClear">${t('bldClear')}</button>` : ''}
+    <div class="cap mt">${t('memCap')}</div><p class="note left">${t('memSub', memN)}</p>
+    ${memN ? `<button class="pill line wide" data-a="memForget">${t('memForget')}</button>` : ''}
     <div class="grow"></div><p class="note left">${t('dataNote')}</p>`;
   },
   about() {

@@ -383,6 +383,7 @@ export function analyse(route, elements, { ele = null, prefs = {} } = {}) {
   const cats = prefs.cats || {},
     fb = prefs.fb || {},
     { step, n } = route,
+    rkey = routeKey(route),
     pts = [],
     grids = {},
     info = {},
@@ -486,7 +487,8 @@ export function analyse(route, elements, { ele = null, prefs = {} } = {}) {
       cores.some(c => fastDist([p.lat, p.lon], [c.lat, c.lon]) < c.r)
     )
       bonus -= 1.5;
-    if (t._blk || t._tre) continue; // behind houses (houses.js) or woods (cover.js)
+    // behind houses on this track (houses.js; marks from older versions count for every track) or woods (cover.js)
+    if ((t._blk && (t._blk === 1 || t._blk === rkey)) || t._tre) continue;
     cand.push({
       id: p.id,
       cat: p.cat,

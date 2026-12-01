@@ -1829,10 +1829,10 @@ h1.tight {
 }
 @keyframes nextup {
   0% {
-    box-shadow: 0 0 0 0 rgba(47, 91, 234, 0.45);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 10px rgba(47, 91, 234, 0);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--blue) 0%, transparent);
   }
 }
 .sug .res button[data-a='pick'] {
@@ -2538,7 +2538,7 @@ body:has(#alert:not([hidden])) {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 28px rgba(47, 91, 234, 0.32);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--blue) 32%, transparent); /* the glow follows the chosen colour */
   animation: pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
 }
 .radar .core svg {
@@ -7391,7 +7391,7 @@ body:has(.float:not(:empty)) #nowp {
   display: block;
 }
 .popic.blue {
-  background: rgba(47, 91, 234, 0.12);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
   color: var(--c-2F5BEA);
 }
 .popic.amber {
@@ -7403,7 +7403,7 @@ body:has(.float:not(:empty)) #nowp {
   color: var(--mute);
 }
 :root.dk .popic.blue {
-  color: #8fa8ff;
+  color: var(--blue);
 }
 :root.dk .popic.amber {
   color: #ffb84d;
@@ -7967,6 +7967,10 @@ body:has(.float:not(:empty)) #nowp {
   font-family: 'Courier Prime', 'Courier New', monospace;
   font-size: 11px;
   color: rgba(43, 36, 29, 0.55);
+}
+/* no sight seen, so no list beside the stamp: room below the date row, so the stamp does not cover it */
+.tkempty .tkno {
+  margin-bottom: 84px;
 }
 .tkt .tkstamp {
   animation: tkstamp 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.5s both;

@@ -366,7 +366,7 @@ function ticketData(m) {
 }
 function ticketHTML(m) {
   const d = ticketData(m);
-  return `<div class="tkt rise"><div class="tkband"><b>Kuck · ${esc(d.kick)}</b><small>${esc(d.seat)}</small></div><div class="tkperf"></div>
+  return `<div class="tkt rise${d.best.length ? '' : ' tkempty'}"><div class="tkband"><b>Kuck · ${esc(d.kick)}</b><small>${esc(d.seat)}</small></div><div class="tkperf"></div>
     <div class="tkb"><small>${t('tkFrom')}</small><b>${esc(d.from)}</b><i class="tktrack"><svg viewBox="0 0 14 26" width="14" height="26" aria-hidden="true"><path d="M7 2v20M2 17l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><small>${t('tkTo')}</small><b>${esc(d.to)}</b>
     <div class="tkrow"><span><small>${esc(d.dateK)}</small>${esc(d.date)}</span><span><small>${esc(d.timeK)}</small>${esc(d.when)}</span><span><small>km</small>${d.km || '–'}</span></div>
     ${d.best.length ? `<ul class="tkbest"><small>${esc(d.seenTitle)}</small>${d.best.map(n => `<li>${esc(n)}</li>`).join('')}${d.more ? `<li class="tkmore">${esc(d.more)}</li>` : ''}</ul>` : ''}
