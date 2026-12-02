@@ -957,6 +957,19 @@ a.opt {
   z-index: 20;
   animation: fade 0.2s var(--ease);
 }
+/* on a tablet the alert's colour fills the whole screen; its content keeps the width of the app's column */
+@media (min-width: 560px) and (min-height: 541px) {
+  #alert {
+    max-width: none;
+    padding-left: max(24px, calc((100vw - 472px) / 2));
+    padding-right: max(24px, calc((100vw - 472px) / 2));
+  }
+}
+/* a panel opened over the alert (a sight's story) covers the whole screen, so no alert colour shows at its sides when
+   the screen is wider than the panel (tablet, phone held sideways) */
+#sheet {
+  box-shadow: 0 0 0 100vmax var(--bg);
+}
 #alert .cap,
 #alert small {
   color: var(--c-FFFFFF);
