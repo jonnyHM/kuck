@@ -877,14 +877,29 @@ function availability(p, L) {
   ].filter(Boolean);
   const ic = { ok: I.check, half: I.check, wait: '<i class="spin"></i>', no: '<i class="dash"></i>' },
     sts = items.map(x => x[1]);
-  const main = sts.slice(0, 4), // rivers, tunnels and the houses check are extras: the trip works without them
+  // Rivers, tunnels and the houses check are extras: the trip works without them. While they are still coming it is
+  // "almost ready" (going offline now would leave them out); once they are in, or given up for now, it is ready.
+  const main = sts.slice(0, 4),
+    hs = L.terrain ? sts[5] : 'ok',
     sum =
       main.includes('wait') || dl.busy(p.id)
         ? 'offLoading'
         : main.includes('no') || main.includes('half')
           ? 'offPartial'
-          : 'offReady';
-  return `<div class="avail ${S.avOpen ? 'open' : ''}"><button class="avsum" data-a="avToggle" aria-expanded="${!!S.avOpen}"><span class="avi ${sum}">${sum === 'offLoading' ? ic.wait : sum === 'offReady' ? I.check : ic.no}</span><span class="grow">${t(sum)}${sum === 'offReady' && ex !== 'ok' ? `<small class="avx">${t(ex === 'wait' ? 'avXWait' : 'avXNo')}</small>` : ''}${dl.busy(p.id) ? ` <b class="dlpct" data-dl-t="${p.id}">${dl.pct(p.id)}%</b>` : ''}</span><small>${p.mb ?? '–'} MB</small><em class="chev">›</em>${dl.busy(p.id) ? `<i class="dlbar" data-dl="${p.id}" style="--p:${dl.pct(p.id) / 100}"></i>` : ''}</button>
+          : ex === 'wait' || hs === 'wait'
+            ? 'offAlmost'
+            : 'offReady',
+    sub =
+      sum === 'offAlmost'
+        ? ex === 'wait'
+          ? 'avXWait'
+          : 'avXHouses'
+        : sum === 'offReady' && ex === 'no'
+          ? 'avXNo'
+          : sum === 'offReady' && hs === 'no' && needsHide(L)
+            ? 'avXNoH'
+            : '';
+  return `<div class="avail ${S.avOpen ? 'open' : ''}"><button class="avsum" data-a="avToggle" aria-expanded="${!!S.avOpen}"><span class="avi ${sum}">${sum === 'offLoading' || sum === 'offAlmost' ? ic.wait : sum === 'offReady' ? I.check : ic.no}</span><span class="grow">${t(sum)}${sub ? `<small class="avx">${t(sub)}</small>` : ''}${dl.busy(p.id) ? ` <b class="dlpct" data-dl-t="${p.id}">${dl.pct(p.id)}%</b>` : ''}</span><small>${p.mb ?? '–'} MB</small><em class="chev">›</em>${dl.busy(p.id) ? `<i class="dlbar" data-dl="${p.id}" style="--p:${dl.pct(p.id) / 100}"></i>` : ''}</button>
     <div class="avbody"><div><ul class="avl">${items.map(([k, st], i) => `<li class="av ${st}" style="animation-delay:${i * 0.05}s"><span class="avi">${ic[st]}</span>${t(k)}</li>`).join('')}</ul>
     ${why.map(k => `<p class="avwhy">${t(k, L.gapKm)}${k === 'gapNote' ? ` <button class="link blue" data-a="scanGaps" data-net id="scang">${t('scanNow')}</button>` : ''}</p>`).join('')}</div></div></div>`;
 }

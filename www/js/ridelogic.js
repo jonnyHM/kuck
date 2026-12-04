@@ -29,3 +29,17 @@ export function detour(st, { deviated, bus, s, now }) {
 // The sights whose stretch ended while the bus was off the line (between `from` and `to` metres): not announced, and
 // not counted as seen.
 export const passedOff = (sights, from, to) => sights.filter(x => x.s1 > from && x.s1 <= to).map(x => x.id);
+
+// Rivers, tunnels and the houses check can come in after the ride has started. Is `b` the same track as `a`?
+export const sameTrack = (a, b) =>
+  !!a && !!b && a.n === b.n && a.step === b.step && a.lat[0] === b.lat[0] && a.lon[a.n - 1] === b.lon[b.n - 1];
+// The leg one is riding on, with what came in late: everything ahead of the position `s` is taken from the new leg;
+// sights already reached, announced or marked (kept(id)) stay as they were. null when the track is another one
+// (re-routed meanwhile).
+export function lateLeg(old, neu, s, kept = () => false) {
+  if (!sameTrack(old.route, neu.route)) return null;
+  const keep = old.sights.filter(x => x.s0 <= s || kept(x.id)),
+    ids = new Set(keep.map(x => x.id));
+  const sights = [...keep, ...neu.sights.filter(x => x.s0 > s && !ids.has(x.id))].sort((a, b) => a.s0 - b.s0);
+  return { ...neu, sights, off: old.off ?? neu.off };
+}

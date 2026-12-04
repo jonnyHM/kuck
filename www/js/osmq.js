@@ -150,7 +150,7 @@ export async function osmExtras(route, prefs, o = {}) {
   };
   await Promise.all(
     [0, 1].map(async () => {
-      while (i < K.length) await one(K[i++]);
+      while (i < K.length && !o.stop?.()) await one(K[i++]); // stop(): the answer came from elsewhere meanwhile
     }),
   );
   return out;

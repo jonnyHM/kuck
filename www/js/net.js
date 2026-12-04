@@ -19,6 +19,41 @@ export function retryAfter(h) {
   const s = /^\d+$/.test(String(v).trim()) ? +v : (Date.parse(v) - Date.now()) / 1000;
   return Number.isFinite(s) ? Math.max(0, Math.min(120, s)) : null;
 }
+// Two sources for the same answer: `backup(over)` is started when `main` has not answered after `after` ms, or at once
+// when it fails; the first answer counts. Throws only when both fail. over() tells the backup that the answer is in,
+// so it sends nothing more.
+export function hedge(main, backup, after) {
+  return new Promise((res, rej) => {
+    let done = false,
+      fails = 0,
+      begun = false;
+    const win = v => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      res(v);
+    };
+    const lose = e => {
+      if (++fails === 2 && !done) {
+        done = true;
+        rej(e);
+      }
+    };
+    const begin = () => {
+      if (begun || done) return;
+      begun = true;
+      clearTimeout(timer);
+      Promise.resolve()
+        .then(() => backup(() => done))
+        .then(win, lose);
+    };
+    const timer = setTimeout(begin, after);
+    main.then(win, e => {
+      lose(e);
+      begin();
+    });
+  });
+}
 export const jitter = ms => Math.round(ms * (0.75 + Math.random() * 0.5));
 // a pause before trying again: what the server asked for if it said (plus up to 1 s at random), else `ms` spread ±25 %
 export const backoff = (e, ms) =>

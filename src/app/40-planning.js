@@ -1150,6 +1150,7 @@ async function enrichPlan(id, wait = 0, tries = 0) {
         p = S.plan;
       }
       await savePlan(p);
+      rideTake(p);
       redraw();
     }
     let bld = null,
@@ -1176,6 +1177,7 @@ async function enrichPlan(id, wait = 0, tries = 0) {
     p = S.plan;
   }
   await savePlan(p);
+  rideTake(p); // a ride of this trip that has already started gets what came in
   if (!failed) {
     enriching.delete(id);
     memPut(p).catch(() => {});

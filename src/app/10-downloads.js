@@ -120,7 +120,11 @@ const dl = (() => {
         return;
       }
       note = Date.now();
-      const live = [...D].filter(([id, d]) => !GONE.has(id) && core(d)).map(e => e[1]);
+      // rivers, tunnels and the houses check count too while they run and there is a connection: Kuck is kept going
+      // for them with the phone locked (they can take a minute, and nobody stays on the trip screen that long)
+      const live = [...D]
+        .filter(([id, d]) => !GONE.has(id) && (core(d) || (enriching.has(id) && online())))
+        .map(e => e[1]);
       if (!live.length) {
         // no download: a trip being planned in the background keeps Kuck running the same way
         const j = jobsShown()[0];
@@ -248,7 +252,7 @@ const dl = (() => {
     }
     toast(`<span class="tick">${I.check}</span><span>${t('readyOffT', esc(title))}</span>`);
     setTimeout(() => toast(), 2800);
-    const a = $('.avsum .avi.offReady');
+    const a = $('.avsum .avi.offReady, .avsum .avi.offAlmost');
     if (a && S.plan?.id === id)
       a.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], {
         duration: 520,

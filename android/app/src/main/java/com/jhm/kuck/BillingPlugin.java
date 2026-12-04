@@ -13,6 +13,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.QueryProductDetailsParams;
 import com.android.billingclient.api.QueryPurchasesParams;
+import com.android.billingclient.api.UnfetchedProduct;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -35,6 +36,8 @@ public class BillingPlugin extends Plugin {
     private BillingClient client;
     private final Map<String, ProductDetails> details = new HashMap<>();
     private PluginCall buying;
+    // why the last step failed, passed to JS as the error code and shown small under the message ("setup:3")
+    private String why = "";
 
     private interface Ready { void run(boolean ok); }
 
@@ -48,7 +51,10 @@ public class BillingPlugin extends Plugin {
         }
         if (client.isReady()) { then.run(true); return; }
         client.startConnection(new BillingClientStateListener() {
-            @Override public void onBillingSetupFinished(BillingResult r) { then.run(r.getResponseCode() == BillingResponseCode.OK); }
+            @Override public void onBillingSetupFinished(BillingResult r) {
+                why = "setup:" + r.getResponseCode();
+                then.run(r.getResponseCode() == BillingResponseCode.OK);
+            }
             @Override public void onBillingServiceDisconnected() { }
         });
     }
@@ -58,6 +64,9 @@ public class BillingPlugin extends Plugin {
         for (String id : IDS) list.add(QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(ProductType.INAPP).build());
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (r, res) -> {
             if (r.getResponseCode() == BillingResponseCode.OK) for (ProductDetails d : res.getProductDetailsList()) details.put(d.getProductId(), d);
+            StringBuilder w = new StringBuilder("products:" + r.getResponseCode() + "/" + details.size());
+            try { for (UnfetchedProduct u : res.getUnfetchedProductList()) w.append(' ').append(u.getProductId()).append('=').append(u.getStatusCode()); } catch (Exception e) { /* older Play */ }
+            why = w.toString();
             then.run(!details.isEmpty());
         });
     }
@@ -65,14 +74,14 @@ public class BillingPlugin extends Plugin {
     @PluginMethod
     public void prices(PluginCall call) {
         connect(ok -> {
-            if (!ok) { call.reject("unavailable"); return; }
+            if (!ok) { call.reject("unavailable", why); return; }
             loadDetails(got -> {
                 JSObject p = new JSObject();
                 for (ProductDetails d : details.values()) {
                     ProductDetails.OneTimePurchaseOfferDetails o = d.getOneTimePurchaseOfferDetails();
                     if (o != null) p.put(d.getProductId(), o.getFormattedPrice());
                 }
-                call.resolve(new JSObject().put("prices", p));
+                call.resolve(new JSObject().put("prices", p).put("why", why));
             });
         });
     }
@@ -81,10 +90,10 @@ public class BillingPlugin extends Plugin {
     public void buy(PluginCall call) {
         String id = call.getString("id", "");
         connect(ok -> {
-            if (!ok) { call.reject("unavailable"); return; }
+            if (!ok) { call.reject("unavailable", why); return; }
             Ready go = got -> {
                 ProductDetails d = details.get(id);
-                if (d == null) { call.reject("no product"); return; }
+                if (d == null) { call.reject("no product", why); return; }
                 buying = call;
                 BillingFlowParams f = BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).build())).build();
@@ -113,7 +122,7 @@ public class BillingPlugin extends Plugin {
         if (pending) c.resolve(new JSObject().put("pending", true));
         else if (code == BillingResponseCode.OK || code == BillingResponseCode.ITEM_ALREADY_OWNED) c.resolve(new JSObject().put("ok", true));
         else if (code == BillingResponseCode.USER_CANCELED) c.reject("cancelled", "cancelled");
-        else c.reject("failed", String.valueOf(code));
+        else c.reject("failed", "buy:" + code);
     }
 
     // Google refunds a purchase that is not confirmed within three days: use up the small tip, keep the others
@@ -126,9 +135,9 @@ public class BillingPlugin extends Plugin {
     @PluginMethod
     public void restore(PluginCall call) {
         connect(ok -> {
-            if (!ok) { call.reject("unavailable"); return; }
+            if (!ok) { call.reject("unavailable", why); return; }
             client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build(), (r, list) -> {
-                if (r.getResponseCode() != BillingResponseCode.OK) { call.reject("unavailable"); return; }
+                if (r.getResponseCode() != BillingResponseCode.OK) { call.reject("unavailable", "owned:" + r.getResponseCode()); return; }
                 JSArray owned = new JSArray();
                 boolean tipped = false;
                 for (Purchase p : list) {

@@ -44,7 +44,7 @@ import { Dem } from './dem.js';
 import { Cover } from './cover.js';
 import { CAT_KEYS, select, seatAdvice } from './sights.js';
 import { Tracker, gps } from './tracker.js';
-import { busAt, vmaxAt, railRevs, detour, passedOff } from './ridelogic.js';
+import { busAt, vmaxAt, railRevs, detour, passedOff, sameTrack, lateLeg } from './ridelogic.js';
 import { sunAlt, sunTimes, DARK_ALT } from './sun.js';
 import { bearing, fastDist } from './geo.js';
 

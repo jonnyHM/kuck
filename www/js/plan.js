@@ -1,5 +1,5 @@
 // Turns "from A to B" into a finished leg: the train and its track, sights, towns, stations, tunnels.
-import { overpass, allow, quota, trains as findTrains } from './net.js';
+import { overpass, hedge, allow, quota, trains as findTrains } from './net.js';
 import { wikidataSights, wikidataNames, boxes } from './wdsights.js';
 import { decodePolyline, fastDist, dest } from './geo.js';
 import {
@@ -407,16 +407,20 @@ export async function planLeg(from, to, ctx, step = () => {}) {
   return mem.housed >= HOUSED ? hidden(out, ctx, mem) : out;
 }
 // Background step: rivers alongside, vineyards, tunnels and bridges from the map servers. One short try over the
-// servers (given up after 25 s); the caller retries later with growing pauses, as the servers ask.
+// Overpass servers (14 s at most); when they have not answered after HEDGE, QLever's OpenStreetMap copy is asked as
+// well and the first answer counts (waiting out the 14 s first cost up to a minute a leg when Overpass was busy).
+// The caller retries later with growing pauses, as the servers ask.
+const HEDGE = 5000;
 export async function enrichLeg(leg, ctx) {
   const tr = leg.trains?.[leg.ti || 0],
     pts = tr ? trainPts(tr) : null;
-  // the Overpass map servers first (one short try); when they do not answer, the same data from QLever's OpenStreetMap copy
   const o = { extras: true, rails: !!pts && tr.rail !== false, roads: !!(tr?.bus || tr?.tram) }; // trams mostly run in the street: road tunnels and bridges too
   const extra = slim(
-    await overpass(buildQuery(leg.route, ctx.prefs, o), 12000, 1, 14000)
-      .then(r => r.elements)
-      .catch(() => osmExtras(leg.route, ctx.prefs, o)),
+    await hedge(
+      overpass(buildQuery(leg.route, ctx.prefs, o), 12000, 1, 14000).then(r => r.elements),
+      over => osmExtras(leg.route, ctx.prefs, { ...o, stop: over }),
+      ctx.hedge ?? HEDGE,
+    ),
   );
   const isFlag = e =>
     e.tags?.railway === 'rail' ||

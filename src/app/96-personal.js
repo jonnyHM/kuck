@@ -659,6 +659,7 @@ function openRecap(y) {
   if (recapYear() === y) setTimeout(() => ACT.yearOpen({ dataset: { y } }), 350);
 }
 Object.assign(globalThis.__kuck, {
+  enriching,
   planRecapNote,
   recapNoteAt,
   openRecap,

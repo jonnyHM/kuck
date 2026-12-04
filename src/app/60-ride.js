@@ -551,6 +551,28 @@ async function noteSight(x, at, title, body) {
     /* optional */
   }
 }
+// The trip's background step (rivers, tunnels, the houses check) finished while one is riding it: the legs ahead are
+// taken as they are now, the leg one is on for what is still ahead (see lateLeg). Called after every save of that step.
+function rideTake(p) {
+  const R = S.ride;
+  if (!R || R.live || R.pid !== p.id || R.legs.length !== p.legs.length) return;
+  let any = false;
+  p.legs.forEach((neu, k) => {
+    const old = R.legs[k];
+    if (k < R.i || old === neu) return;
+    const leg =
+      k > R.i
+        ? sameTrack(old.route, neu.route) && neu
+        : !R.busy && R.T && lateLeg(old, neu, R.T.s, id => R.alerted.has(id) || R.seen.has(id));
+    if (!leg) return;
+    R.legs[k] = leg;
+    if (k === R.i) R.T.r = leg.route; // the same track, now with its tunnels: the position stays
+    any = true;
+  });
+  if (!any) return;
+  R.key = '';
+  if (S.screen === 'ride') renderRide();
+}
 async function startRide(live, back = false) {
   if (S.ride) return go('ride'); // only one ride at a time
   const R = (S.ride = {

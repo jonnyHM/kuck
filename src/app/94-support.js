@@ -181,7 +181,12 @@ Object.assign(ACT, {
         popup(t('supThanksPop'), null, 'gps');
       }
     } catch (e) {
-      if (e?.code !== 'cancelled') popup(t('supFail'), null, 'warn');
+      if (e?.code === 'cancelled') return;
+      // the shop could not be reached or has no such item (nothing to do with the buyer's payment), or the payment
+      // itself failed; Google's own code is shown after the message, for support
+      const code = String(e?.code || ''),
+        shop = /^(setup|products|owned):/.test(code);
+      popup(t(shop ? 'supOff' : 'supFail') + (code ? ` (${code})` : ''), null, 'warn');
     }
   },
   // A new phone or a reinstall: Google keeps the "Supporter" purchase on the account and gives it back here. (This also
