@@ -466,7 +466,7 @@ export async function rechoose(leg, ctx) {
 // The two checks on the chosen sights that need extra data (buildings, land cover beyond the track), each once per
 // stretch: a remembered stretch that had one is not checked again.
 const HOUSE_WAIT = 20000; // ms per map server for the buildings (12 s was too short: an answer measured at 13 s was thrown away)
-const HOUSED = 2; // the houses check's version: stretches checked by an older one (to 1.5 km only) are checked again
+const HOUSED = 3; // the houses check's version: stretches checked by an older one (1: to 1.5 km only, 2: unmapped buildings 5 m) are checked again
 const HIDE_TRIES = 4;
 const NEAR_ONLY = true; // far from the track only buildings with a mapped height are asked for (see houseQuery)
 const AHEAD = 2; // the first buildings request also covers the replacements this many rounds ahead (see houses)

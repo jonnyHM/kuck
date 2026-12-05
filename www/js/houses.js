@@ -1,16 +1,16 @@
 // Sights hidden behind houses: for low sights within 2.5 km, building outlines are asked once per trip. A sight is
 // kept only where it shows from at least MIN_RUN track points in a row (one clear point alone, a 50 m gap between two
 // houses, is not a view), and its stretch is narrowed to where such runs begin and end.
-// MIN_RUN is 2 on purpose, and buildings without a mapped height stay at HOUSE. Measured on four real routes with 23
-// judged sights (tests/houselab.mjs): 1 hidden before; 2 in a row hides 3; 4 in a row with the median height of the
-// mapped buildings for the others hides 10, a castle beside the track among them (the mapped heights are mostly the
-// tall buildings in town: median 14 m on Cologne - Luxembourg).
+// MIN_RUN is 2 on purpose. Buildings without a mapped height count as HOUSE = 8 m (5 m before): checked on site, the
+// Grand Ducal Palace (from the 608 bus) and the castles of Walferdange, Dommeldange and Mamer are hidden, and only 8 m
+// says so. On 22 real routes (tests/housefill.mjs) 8 m hides 32 of 197 judged sights, 5 m 23; the median of the mapped
+// heights nearby (8-17 m, mostly the tall buildings in town) hides 44, too many.
 import { CATS } from './sights.js';
 
 const KINDS = new Set(['castles', 'churches', 'monuments', 'towers', 'bridges', 'stadiums', 'nature']),
   MAX_D = 2500,
   MAX_UP = 5,
-  HOUSE = 5,
+  HOUSE = 8,
   MIN_RUN = 2,
   LOW_PAD = 3, // m of margin on the height below which a building without a mapped height could hide a sight
   NEAR_PAD = 60, // m added to the near part of a fan
@@ -19,7 +19,7 @@ const hgtOf = x => x.fx?.h || CATS[x.cat]?.h || 12;
 
 // Raised when the rule or the asked area changes: what the phone has stored from earlier checks (bstore.js) is then
 // dropped.
-export const houseDataV = 1;
+export const houseDataV = 2; // 2: unmapped buildings 8 m; what was learned with 5 m is dropped
 // the chosen sights the rule can judge: [{ x, i0, i1 }]
 export function houseCands(leg, ele, skip = new Set()) {
   const r = leg.route,
