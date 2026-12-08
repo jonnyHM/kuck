@@ -47,12 +47,17 @@ export function sunSide(route, s, when) {
   return Math.abs(rel) < SIDE || Math.abs(rel) > 180 - SIDE ? '' : rel > 0 ? 'R' : 'L';
 }
 // The share of the ride with the sun on the left and on the right: { L, R } (0..1 of the ride's time). timeAt(s) gives
-// when the train is at s.
-export function legSun(route, timeAt, n = 40) {
-  const pts = [];
+// when the train is at s. o.a, o.b: only this stretch (one train of a trip); o.seat(side, s): the side as seen from a
+// seat kept for the whole stretch (a train that changes direction turns the sides round).
+export function legSun(route, timeAt, o = {}) {
+  const n = o.n || 40,
+    a = o.a ?? 0,
+    b = o.b ?? route.len,
+    pts = [];
   for (let k = 0; k <= n; k++) {
-    const s = (route.len * k) / n;
-    pts.push({ t: timeAt(s), side: sunSide(route, s, timeAt(s)) });
+    const s = a + ((b - a) * k) / n,
+      side = sunSide(route, s, timeAt(s));
+    pts.push({ t: timeAt(s), side: side && o.seat ? o.seat(side, s) : side });
   }
   const out = { L: 0, R: 0 },
     total = pts[n].t - pts[0].t;

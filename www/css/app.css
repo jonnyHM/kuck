@@ -8971,3 +8971,463 @@ body:has(.float:not(:empty)) #nowp {
     height: 64px;
   }
 }
+/* spotting card: bigger tiles, a pip for each one found */
+.spotgo,
+.quizgo {
+  margin-top: 12px;
+}
+.spotbar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+  margin-top: 12px;
+}
+.spotbar i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+.spotn {
+  margin-top: 10px;
+}
+.spots .kind {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 104px;
+  padding: 12px;
+}
+.spots .kind.full {
+  border-color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+}
+.spots .kind.full svg {
+  color: var(--blue);
+}
+.pips {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+.pips i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mute);
+}
+.pips i.on {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.spotwin {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 34px;
+  letter-spacing: 8px;
+  color: var(--blue);
+}
+/* quiz */
+.quizq {
+  margin: 10px 0 18px;
+  font-size: 28px;
+}
+.quizopts {
+  display: grid;
+  gap: 10px;
+}
+.quizopt {
+  min-height: 58px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+}
+.quizopt.right {
+  border-color: #1f9d55;
+  background: color-mix(in srgb, #1f9d55 14%, transparent);
+}
+.quizopt.wrong {
+  border-color: #d64545;
+  background: color-mix(in srgb, #d64545 12%, transparent);
+}
+.quizopt.dim {
+  opacity: 0.45;
+}
+.quizend {
+  margin-top: 40px;
+  text-align: center;
+}
+.quizscore {
+  font-size: 72px;
+  font-weight: 750;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+.quizend h1 {
+  display: block;
+  text-align: center;
+  margin-top: 6px;
+}
+.quizph {
+  margin: 0 0 14px;
+}
+.quizph img {
+  display: block;
+  width: 100%;
+  height: 230px;
+  object-fit: cover;
+  border-radius: 16px;
+  background: var(--line);
+}
+.quizph figcaption {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--mute);
+}
+.quizdesc {
+  margin: 0 0 16px;
+  font-size: 20px;
+  line-height: 1.35;
+}
+/* Movement of the spotting card and the quiz, after the twelve principles of animation: a small move against the
+   direction first (anticipation), squash and stretch on take-off and landing, overshoot and settling (follow-through),
+   parts that start one after the other (overlapping action), curved paths (arcs), slow in and out, a second small
+   movement that supports the main one, and different lengths for small and large things (timing). */
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* past the end and back */
+  --inout: cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* spotting card */
+.pips i {
+  transition:
+    background 0.18s var(--inout),
+    border-color 0.18s var(--inout);
+}
+.pips i.new {
+  animation: spotpip 0.52s var(--inout);
+}
+@keyframes spotpip {
+  0% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(0.55); /* anticipation: it draws in */
+  }
+  46% {
+    transform: scale(1.5, 1.3); /* stretch past its size */
+  }
+  68% {
+    transform: scale(0.9, 1.06); /* squash on the way back */
+  }
+  86% {
+    transform: scale(1.06, 0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.spots .kind {
+  transform-origin: 50% 100%;
+  transition:
+    border-color 0.3s var(--inout),
+    background 0.3s var(--inout);
+}
+.spots .kind.rise {
+  animation: spotin 0.5s var(--spring) both;
+}
+@keyframes spotin {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.92, 1.06);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+.spots .kind.bump {
+  animation: spotbump 0.46s var(--inout);
+}
+@keyframes spotbump {
+  0% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(1.03, 0.93); /* pressed: squash */
+  }
+  55% {
+    transform: scale(0.98, 1.04); /* released: stretch */
+  }
+  78% {
+    transform: scale(1.01, 0.99);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* the drawing on the tile nods along (secondary action); on a full tile it hops in an arc */
+.spots .kind.bump svg {
+  animation: spotnod 0.46s var(--inout);
+}
+@keyframes spotnod {
+  30% {
+    transform: translateY(2px) rotate(-6deg);
+  }
+  65% {
+    transform: translateY(-3px) rotate(5deg);
+  }
+}
+.spots .kind.full.bump svg {
+  animation: spothop 0.62s var(--inout);
+}
+@keyframes spothop {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  16% {
+    transform: translate(0, 3px) scale(1.12, 0.82); /* crouch */
+  }
+  45% {
+    transform: translate(5px, -13px) scale(0.92, 1.14) rotate(10deg); /* up, along a curve */
+  }
+  72% {
+    transform: translate(1px, 1px) scale(1.14, 0.86); /* landing */
+  }
+  88% {
+    transform: translate(0, -2px) scale(0.98, 1.03);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+.spotbar i {
+  transition: width 0.55s var(--spring);
+}
+.spotn b.tick {
+  display: inline-block;
+  animation: spottick 0.36s var(--inout);
+}
+@keyframes spottick {
+  40% {
+    transform: translateY(-3px) scale(1.05);
+  }
+}
+/* the three stars fly in on curves from below, one after the other, land with a squash and rock out */
+.spotwin i {
+  display: inline-block;
+  font-style: normal;
+  margin: 0 4px;
+  transform-origin: 50% 85%;
+  animation: spotstar 0.95s var(--inout) both;
+  --sx: -46px;
+}
+.spotwin i:nth-child(2) {
+  animation-delay: 0.14s;
+  --sx: 0px;
+}
+.spotwin i:nth-child(3) {
+  animation-delay: 0.28s;
+  --sx: 46px;
+}
+@keyframes spotstar {
+  0% {
+    opacity: 0;
+    transform: translate(var(--sx), 90px) scale(0.3) rotate(-140deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  48% {
+    transform: translate(calc(var(--sx) * 0.25), -30px) scale(0.92, 1.25) rotate(18deg); /* top of the curve, stretched */
+  }
+  66% {
+    transform: translate(0, 4px) scale(1.3, 0.72) rotate(0deg); /* landing, squashed */
+  }
+  80% {
+    transform: translate(0, -6px) scale(0.94, 1.1) rotate(-7deg);
+  }
+  91% {
+    transform: translate(0, 0) scale(1.04, 0.97) rotate(4deg);
+  }
+  100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+/* quiz */
+.quizbar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 4px 0 14px;
+}
+.quizbar i {
+  display: block;
+  height: 100%;
+  width: var(--to);
+  border-radius: 3px;
+  background: var(--blue);
+  animation: quizbar 0.6s var(--spring) both;
+}
+@keyframes quizbar {
+  from {
+    width: var(--from);
+  }
+}
+/* a question arrives: the question first, then the picture, then the answers one after the other, each past its place and back */
+.quizq.rise,
+.quizph.rise,
+.quizdesc.rise {
+  animation: quizin 0.5s var(--spring) both;
+}
+.quizopt {
+  transform-origin: 50% 100%;
+  transition:
+    border-color 0.25s var(--inout),
+    background 0.25s var(--inout),
+    opacity 0.4s var(--inout);
+}
+.quizopt.rise {
+  animation: quizin 0.52s var(--spring) both;
+}
+@keyframes quizin {
+  0% {
+    opacity: 0;
+    transform: translateX(34px) scale(0.97, 1.03);
+  }
+  55% {
+    opacity: 1;
+  }
+}
+/* it leaves the other way: back a little first, then off */
+.quizbody.quizout > :not(.quizopts),
+.quizbody.quizout .quizopt {
+  animation: quizout 0.3s var(--inout) both;
+}
+.quizbody.quizout .quizopt:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.quizbody.quizout .quizopt:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.quizbody.quizout .quizopt:nth-child(4) {
+  animation-delay: 0.12s;
+}
+@keyframes quizout {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  28% {
+    opacity: 1;
+    transform: translateX(8px); /* anticipation */
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-44px);
+  }
+}
+/* the right answer: pressed down, springs up taller, settles; its tick is drawn a moment later */
+.quizopt.right {
+  animation: quizright 0.62s var(--inout);
+}
+@keyframes quizright {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.02, 0.9);
+  }
+  48% {
+    transform: scale(0.99, 1.1);
+  }
+  70% {
+    transform: scale(1.012, 0.97);
+  }
+  86% {
+    transform: scale(0.997, 1.012);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.quizopt .qmark {
+  float: right;
+  display: inline-flex;
+  color: #1f9d55;
+  animation: qmark 0.5s var(--spring) 0.22s both;
+}
+.quizopt.wrong .qmark {
+  color: #d64545;
+}
+@keyframes qmark {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-50deg);
+  }
+}
+/* a wrong answer: leans back, then shakes less and less */
+.quizopt.wrong {
+  transform-origin: 50% 50%;
+  animation: quizwrong 0.6s var(--inout);
+}
+@keyframes quizwrong {
+  0% {
+    transform: translateX(0);
+  }
+  12% {
+    transform: translateX(5px) rotate(0.4deg);
+  }
+  30% {
+    transform: translateX(-12px) rotate(-0.8deg);
+  }
+  48% {
+    transform: translateX(9px) rotate(0.6deg);
+  }
+  64% {
+    transform: translateX(-6px) rotate(-0.3deg);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+/* the end: the score drops in, squashes on landing and settles; the line and the note follow */
+.quizscore {
+  transform-origin: 50% 100%;
+  animation: quizscore 0.85s var(--inout) both;
+}
+@keyframes quizscore {
+  0% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.9, 1.2);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(0) scale(1.18, 0.78);
+  }
+  62% {
+    transform: translateY(-12px) scale(0.96, 1.08);
+  }
+  80% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.quizend h1.rise {
+  animation: quizin 0.5s var(--spring) 0.45s both;
+}
+.quizend .note.rise {
+  animation: rise 0.4s var(--ease) 0.62s both;
+}

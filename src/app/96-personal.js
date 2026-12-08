@@ -660,6 +660,7 @@ function openRecap(y) {
 }
 Object.assign(globalThis.__kuck, {
   enriching,
+  quizFor: (m, n) => quizFor(m, n),
   planRecapNote,
   recapNoteAt,
   openRecap,

@@ -1709,6 +1709,7 @@ const sumItems = (L, upTo = Infinity) =>
       lat: x.lat,
       lon: x.lon,
       score: x.score,
+      built: x.fx?.built || undefined, // for the quiz about this ride
       seen: S.ride.seen.has(x.id),
       at: S.ride.seenAt.get(x.id) || 0,
     }));

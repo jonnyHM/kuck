@@ -310,11 +310,20 @@ const sunOut = L => {
   const tr = L?.trains?.[L.ti || 0];
   return !(L?.wx && tr && L.wx.key === tr.dep && L.wx.cloud >= OVERCAST);
 };
-// the note for the trip screen: "Sun mostly on the right · shade on the left". Nothing at night, under a closed cloud
-// cover, or when the sun changes sides during the ride.
-function sunNote(L) {
+// The side the sun is on for most of the ride, as seen from one seat: 'L', 'R', or '' (night, overcast, or it changes
+// sides). P: one train of the trip (else the whole leg); rv: where the train changes direction.
+function sunSeat(L, P, rv) {
   if (!L.trains?.[L.ti || 0] || !sunOut(L)) return '';
-  const g = legSun(L.route, s => timeAt(L, s)),
-    side = g.L >= 0.5 && g.R <= 0.15 ? 'L' : g.R >= 0.5 && g.L <= 0.15 ? 'R' : '';
-  return side ? `<p class="wx sun">${I.sun}<span>${t(flip(side) === 'L' ? 'sunL' : 'sunR')}</span></p>` : '';
+  const a = P ? P.a : 0,
+    g = legSun(L.route, s => timeAt(L, s), {
+      a,
+      b: P ? P.b : L.route.len,
+      seat: (side, s) => (rv.filter(q => q > a && q < s).length % 2 ? (side === 'L' ? 'R' : 'L') : side),
+    });
+  return g.L >= 0.5 && g.R <= 0.15 ? 'L' : g.R >= 0.5 && g.L <= 0.15 ? 'R' : '';
 }
+// the line under the seat advice: the advised side is in the sun, or in the shade; with no advice, which side the sun is on
+const sunLine = (sun, best) =>
+  sun
+    ? `<p class="wx sun">${I.sun}<span>${t(best ? (sun === best ? 'sunSame' : 'sunShade') : sun === 'L' ? 'sunL' : 'sunR')}</span></p>`
+    : '';

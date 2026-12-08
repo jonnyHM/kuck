@@ -40,6 +40,7 @@ import { reversals } from './router.js';
 import { bordersOf, countryName, countryAt, loadCountries } from './borders.js';
 import { legSky } from './weather.js';
 import { lookWhere, legSun, againstSun } from './look.js';
+import { makeQuiz } from './quiz.js';
 import { fetchMore, fetchWiki, fetchDesc } from './wiki.js';
 import { Dem } from './dem.js';
 import { Cover } from './cover.js';

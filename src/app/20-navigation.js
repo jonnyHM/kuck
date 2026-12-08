@@ -2,6 +2,7 @@
 // Part of the app's main script: all parts share one scope and are joined in name order by tools/build.mjs.
 // ---------- navigation ----------
 const BACK = {
+  quiz: 'summary',
   perks: 'support',
   rideset: 'settings',
   support: 'about',
@@ -66,7 +67,8 @@ function applyTheme() {
       ?.catch?.(() => {});
 }
 sysDark.addEventListener?.('change', () => applyTheme());
-function go(screen, push = true) {
+// play: a redraw of the same screen that brings new content (the next quiz question) plays its entrances
+function go(screen, push = true, play = false) {
   const from = S.screen,
     move = from !== screen && app.isConnected && !calm.matches && app.innerHTML;
   if (from === 'gen' && screen !== 'gen') leaveGen();
@@ -93,7 +95,7 @@ function go(screen, push = true) {
   S.screen = screen;
   app.className = 's-' + screen;
   app.innerHTML = VIEW[screen]();
-  if (from === screen)
+  if (from === screen && !play)
     for (const e of app.querySelectorAll('*'))
       if (!e.matches('.spin,.shimmer,.skel,.skel *')) e.style.animation = 'none'; // a redraw does not replay entrance animations
   AFTER[screen]?.(from === screen); // true when the same screen is drawn again (a tap on it)
@@ -184,7 +186,9 @@ function back() {
           ? null
           : S.screen === 'passport'
             ? S.ppFrom || 'miles'
-            : BACK[S.screen];
+            : S.screen === 'spot'
+              ? S.spotFrom || 'trip'
+              : BACK[S.screen];
   if (to) {
     go(to, false);
     return true;
