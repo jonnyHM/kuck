@@ -206,6 +206,10 @@ document.addEventListener('change', e => {
     return;
   }
   const k = e.target.dataset?.k;
+  if (k === 'quiet') {
+    setQuiet(e.target.checked);
+    return go('sound', false);
+  }
   if (k && e.target.type === 'checkbox') {
     S.set[k] = e.target.checked;
     saveSet();

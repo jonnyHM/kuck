@@ -104,7 +104,7 @@ ${
       )}${P ? '' : (dl => (dl && dl.cur != null && dl.lit[dl.best] > dl.cur ? `<button class="chg hint" data-a="trains">${I.sunny}<span><b>${t('betterDep', hm(new Date(L.trains[dl.best].dep)), dl.lit[dl.best] - dl.cur)}</b><small>${t('litN', dl.cur, dl.n)} → ${t('litN', dl.lit[dl.best], dl.n)}</small></span></button>` : ''))(daylight(L)) + autoRow(p)}</div>
     ${
       L.sights.length
-        ? `<div class="cap mt row sp"><span>${t('sights')} · ${P ? L.sights.filter(x => inP(x) && !isOff(L, x)).length : L.sights.length - nOff}${nOff && !P ? `<span class="norm"> · ${t('nSkipped', nOff)}</span>` : ''}</span><span class="norm">${dark.filter(inP).length ? t('darkShort', dark.filter(inP).length) : t('sunset', hm(st.set))}</span></div>${wxNote(L)}
+        ? `<div class="cap mt row sp"><span>${t('sights')} · ${P ? L.sights.filter(x => inP(x) && !isOff(L, x)).length : L.sights.length - nOff}${nOff && !P ? `<span class="norm"> · ${t('nSkipped', nOff)}</span>` : ''}</span><span class="norm">${dark.filter(inP).length ? t('darkShort', dark.filter(inP).length) : t('sunset', hm(st.set))}</span></div>${wxNote(L)}${sunNote(L)}
       <ul class="later tap">${L.sights.map((x, i) => (!inP(x) ? '' : `<li class="${dark.includes(x) ? 'muted' : ''}${isOff(L, x) ? ' off' : ''}" data-a="sightInfo" data-i="${i}" data-id="${esc(String(x.id))}" role="button" tabindex="0"><span>${tr ? hm(new Date(at(x))) : (x.s0 / 1000).toFixed(0) + ' km'}</span><span class="g">${esc(label(x))}${mustMark(x)}</span><i class="badge">${x.side}</i></li>`)).join('')}</ul><p class="note left sm">${t('swipeHint')}</p>`
         : ''
     }

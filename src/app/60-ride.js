@@ -1357,9 +1357,7 @@ function renderRide(force) {
           mins <= 1 ? t('arrIn1') : t('arrIn', mins),
         );
       signal();
-      Cap()
-        ?.Plugins?.Haptics?.vibrate?.({ duration: 600 })
-        ?.catch?.(() => {});
+      if (!S.set.vib) buzz(BUZZ.stop); // a stop coming up is felt even with vibration switched off
       if (S.set.speak) tell(null, msg, false, { prio: 60, until: V.arr.at + 60000 });
       if (document.hidden)
         LNs()

@@ -284,9 +284,9 @@ async function wxFor(plan, i) {
         q = Math.min(r.n - 1, Math.round(s / r.step));
       pts.push({ s, lat: r.lat[q], lon: r.lon[q], t: timeAt(L, s) });
     }
-    const bad = await legWeather(pts);
-    if (bad === null) return;
-    L.wx = { key: tr.dep, t: Date.now(), n, bad };
+    const sky = await legSky(pts);
+    if (sky === null) return;
+    L.wx = { key: tr.dep, t: Date.now(), n, bad: sky.bad, cloud: sky.cloud };
     if (S.plans.some(x => x.id === plan.id)) await savePlan(plan);
     if (S.screen === 'trip' && S.plan === plan && S.legI === i && sheetEl.hidden) go('trip', false);
   } finally {
@@ -303,4 +303,18 @@ function wxNote(L) {
   const mid = of[Math.floor(of.length / 2)].s,
     stop = L.stops.filter(p => nm(p)).sort((a, b) => Math.abs(a.s - mid) - Math.abs(b.s - mid))[0];
   return `<p class="wx">${I.cloud}<span>${t('wx_' + kind)} ${of.length > w.n / 2 || !stop ? t('wxMost') : t('wxAround', esc(nm(stop)))} · ${t('wxHide')}</span></p>`;
+}
+// Which side the sun is on. Said only when the sky is not known to be overcast for this departure.
+const OVERCAST = 80; // % cloud cover from which no sun is expected
+const sunOut = L => {
+  const tr = L?.trains?.[L.ti || 0];
+  return !(L?.wx && tr && L.wx.key === tr.dep && L.wx.cloud >= OVERCAST);
+};
+// the note for the trip screen: "Sun mostly on the right · shade on the left". Nothing at night, under a closed cloud
+// cover, or when the sun changes sides during the ride.
+function sunNote(L) {
+  if (!L.trains?.[L.ti || 0] || !sunOut(L)) return '';
+  const g = legSun(L.route, s => timeAt(L, s)),
+    side = g.L >= 0.5 && g.R <= 0.15 ? 'L' : g.R >= 0.5 && g.L <= 0.15 ? 'R' : '';
+  return side ? `<p class="wx sun">${I.sun}<span>${t(flip(side) === 'L' ? 'sunL' : 'sunR')}</span></p>` : '';
 }

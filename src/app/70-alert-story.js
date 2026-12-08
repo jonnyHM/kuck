@@ -9,7 +9,7 @@ function openAlert(x, auto, until) {
   R.alertAuto = !!auto;
   // the photo, when the sight has one (saved with the trip, so offline too); the photo button hides or shows it, remembered
   alertEl.innerHTML = `<div class="row sp"><small class="cap" id="acap"></small><span class="row">${e?.img ? `<button class="ic aphb" data-a="aPhoto" aria-label="${t('aPhoto')}" aria-pressed="${S.set.aphoto !== false}">${I.photo}</button>` : ''}<button class="ic" data-a="dismiss" aria-label="${t('close')}">${I.x}</button></span></div>
-  <div class="mid">${mine(x) ? '' : `<small class="cap across rise">${t('across')}</small>`}<div class="lookrow"><span class="pop">${I[sd](104)}</span><h1 class="rise d1">${t('look' + sd)}</h1></div><div class="nmrow"><div class="nmtx"><div class="rise d2 nm">${esc(label(x))}</div><div class="rise d3">${esc(hint(x))}</div></div>${e?.img ? `<figure class="aph rise d3" data-a="aZoom" role="button" aria-label="${t('aZoom')}"><img alt=""><figcaption>${esc(e.credit || '')}</figcaption></figure>` : ''}</div><div class="rise d3 afacts">${factChips(x)}</div></div>
+  <div class="mid">${mine(x) ? '' : `<small class="cap across rise">${t('across')}</small>`}<div class="lookrow"><span class="pop">${I[sd](104)}</span><h1 class="rise d1">${t('look' + sd)}</h1></div><div class="nmrow"><div class="nmtx"><div class="rise d2 nm">${esc(label(x))}</div><div class="rise d3">${esc(alertHint(x))}</div></div>${e?.img ? `<figure class="aph rise d3" data-a="aZoom" role="button" aria-label="${t('aZoom')}"><img alt=""><figcaption>${esc(e.credit || '')}</figcaption></figure>` : ''}</div><div class="rise d3 afacts">${factChips(x)}</div></div>
   ${
     e
       ? `<div class="card rise d4"><p class="clamp2">${esc(e.extract)}</p><div class="row"><button class="pill" data-a="listen">${I.play}${t('listen')}</button><button class="pill ghost" data-a="more">${t('readMore')} →</button></div></div>`
@@ -35,13 +35,15 @@ function openAlert(x, auto, until) {
     sheetEl.classList.remove('small');
   } // the sight is now: it comes before an open article
   if (auto) {
-    signal(true);
+    signal(x);
     tell(
       x,
       S.set.speak
         ? [
             ...(mine(x) ? [] : [t('across')]),
-            `${t('look' + sd)}. ${label(x)}`,
+            t('look' + sd),
+            ...(whereWord(x) ? [whereWord(x).replace(/^./, c => c.toUpperCase())] : []),
+            label(x),
             ...(descOf(wikiOf(x), x) ? [descOf(wikiOf(x), x)] : []),
             ...factList(x),
           ].join('. ')
@@ -143,14 +145,46 @@ async function openSheet(x, title) {
   }
   syncPlay();
 }
+// "look back": said only when the sight will not come into the natural line of sight. Facing forward, that is a sight
+// already behind when its view begins. Facing backward, a sight that is still ahead of the train when its view ends.
+// Everything else needs no word: one looks out and the sight comes past.
+function whereWord(x) {
+  const R = S.ride,
+    r = R?.T?.r;
+  if (!r?.lat || x.s0 == null) return '';
+  const s0 = Math.max(R.T.s || 0, x.s0),
+    w = R.back ? lookWhere(r, x, Math.max(s0, x.s1 ?? s0)) === 'ahead' : lookWhere(r, x, s0) === 'behind';
+  return w ? t('hBack') : '';
+}
+// the small line of an alert: distance and height, where to look, and a low sun behind the sight
+function alertHint(x) {
+  const R = S.ride,
+    r = R?.T?.r,
+    p = [hint(x), whereWord(x)];
+  if (r?.lat && x.s0 != null && sunOut(R.legs?.[R.i]) && againstSun(r, x, Math.max(R.T.s || 0, x.s0), Date.now()))
+    p.push(t('hSun'));
+  return p.filter(Boolean).join(' · ');
+}
+// Vibration says the side, so the phone can stay in the pocket: one long buzz = left, two short = right, three short =
+// both sides; four quick ones = a stop is coming up. Times in ms: on, off, on, ...
+const BUZZ = { L: [600], R: [220, 160, 220], B: [220, 160, 220, 160, 220], stop: [120, 100, 120, 100, 120, 100, 120] };
+function buzz(p) {
+  const P = native() ? Cap()?.Plugins : null;
+  if (P?.Buzz) return void P.Buzz.pattern({ ms: p }).catch(() => {}); // the app's own plugin: one call for the whole pattern
+  if (P?.Haptics) {
+    let at = 0;
+    p.forEach((ms, i) => {
+      if (i % 2 === 0) setTimeout(() => P.Haptics.vibrate({ duration: ms }).catch(() => {}), at);
+      at += ms;
+    });
+    return;
+  }
+  navigator.vibrate?.(p);
+}
 function signal(sight) {
   // vibration and the short beep are switched on and off on their own, apart from voice and melody. At a sight, a
   // supporter's chosen chime is the beep: it rings before the voice or melody (in run), or alone when both are off.
-  const H = Cap()?.Plugins?.Haptics;
-  if (S.set.vib) {
-    if (native() && H) H.vibrate({ duration: 400 }).catch(() => {});
-    else navigator.vibrate?.([200, 100, 200]);
-  }
+  if (S.set.vib) buzz(sight ? BUZZ[sight.side === 'B' ? 'B' : flip(sight.side)] || BUZZ.L : BUZZ.stop);
   if (!S.set.beep) return;
   if (sight && chimeKind()) {
     if (tellMode() === 'off') music.chime(chimeKind());

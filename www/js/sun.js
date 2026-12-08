@@ -11,6 +11,21 @@ export function sunAlt(date, lat, lon) {
   const H = r * (280.16 + 360.9856235 * d) + r * lon - ra;
   return Math.asin(Math.sin(r * lat) * Math.sin(dec) + Math.cos(r * lat) * Math.cos(dec) * Math.cos(H)) / r;
 }
+// Where the sun stands: { alt, az } in degrees, az from north over east (90 = east, 180 = south).
+export function sunPos(date, lat, lon) {
+  const d = date / 86400000 + 2440587.5 - 2451545;
+  const M = r * (357.5291 + 0.98560028 * d);
+  const C = r * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + r * 102.9372 + Math.PI,
+    e = r * 23.4397;
+  const dec = Math.asin(Math.sin(L) * Math.sin(e)),
+    ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
+  const H = r * (280.16 + 360.9856235 * d) + r * lon - ra,
+    f = r * lat;
+  const alt = Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(H)),
+    az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(dec) * Math.cos(f)) + Math.PI; // from south, turned to north
+  return { alt: alt / r, az: (((az / r) % 360) + 360) % 360 };
+}
 // Sunrise and sunset of the local day that contains `date` (null in polar day/night).
 export function sunTimes(date, lat, lon) {
   const d0 = new Date(date);

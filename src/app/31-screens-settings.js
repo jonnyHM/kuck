@@ -11,6 +11,7 @@ Object.assign(VIEW, {
           density: { few: 'few', normal: 'normal', many: 'many' },
         })[k][v];
     const snd = [
+      s.quiet ? t('quietOpt') : '',
       s.speak ? t('speak') : '',
       tellMode() === 'off' ? t('tNone') : '',
       s.vib ? t('vibOpt') : '',
@@ -57,7 +58,10 @@ Object.assign(VIEW, {
   },
   sound() {
     const s = S.set;
+    if (s.quiet)
+      return `${top(t('soundT'), 'settings')}<div class="mt">${toggle('quiet', 'quietOpt', 'quietSub')}</div><p class="note left sm">${t('vibSub')}</p><p class="note left sm">${t('quietNote')}</p>`;
     return `${top(t('soundT'), 'settings')}
+    <div class="mt">${toggle('quiet', 'quietOpt', 'quietSub')}</div>
     <div class="cap mt">${t('tellT')}</div>${seg(
       'tell',
       [

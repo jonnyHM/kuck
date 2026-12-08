@@ -378,6 +378,23 @@ const mbText = b =>
   b > 0 && b < 5e4
     ? '< ' + (0.1).toLocaleString(S.set.lang) + ' MB' // something stored, but less than 0.1 MB: not "0 MB"
     : (b >= 9.95e6 ? Math.round(b / 1e6) : Math.round(b / 1e5) / 10).toLocaleString(S.set.lang) + ' MB';
+// Quiet coach: no sound of any kind, vibration on. What was set before is kept and comes back when it is switched off.
+const QUIET = { speak: false, music: 'off', beep: false, vib: true, arrMel: 'off' };
+function setQuiet(on) {
+  const s = S.set;
+  if (on && !s.quiet) {
+    s.quietWas = Object.fromEntries(Object.keys(QUIET).map(k => [k, s[k]]));
+    if (s.music !== 'off') s.mlevel = s.music;
+    Object.assign(s, QUIET);
+    stopVoice();
+    music.stop();
+  } else if (!on && s.quiet) {
+    Object.assign(s, s.quietWas || {});
+    delete s.quietWas;
+  }
+  s.quiet = !!on;
+  saveSet();
+}
 const toggle = (k, title, sub) =>
   `<label class="opt"><span><b>${t(title)}</b><small>${t(sub)}</small></span><input type="checkbox" data-k="${k}" ${S.set[k] ? 'checked' : ''}></label>`;
 // A row skipped: a line is drawn through its name from the left; included again: the line draws back. The line is the
