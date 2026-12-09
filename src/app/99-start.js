@@ -2,7 +2,9 @@
 // Part of the app's main script: all parts share one scope and are joined in name order by tools/build.mjs.
 // ---------- start ----------
 (async () => {
-  Object.assign(S.set, (await store.get('kv', 'set')) || {});
+  const setNow = await store.get('kv', 'set');
+  Object.assign(S.set, setNow || {});
+  navigator.storage?.persist?.().catch(() => {}); // ask the browser storage not to be cleared when the phone runs short
   memCount().catch(() => {});
   bstore.flush().catch(() => {}); // reads the list of remembered buildings (its size shows in "Your data") and drops what is over 90 days old
   // vibration and beep were one choice ('sound' = both, 'vibrate', 'silent'): carried over once into the two switches
@@ -16,6 +18,7 @@
   S.plans = (await store.get('kv', 'plans')) || [];
   S.hist = (await store.get('kv', 'hist')) || [];
   S.recent = (await store.get('kv', 'recent')) || [];
+  safeStart(!setNow && !S.hist.length && !S.plans.length); // the safety copy: brought back on a fresh start, then kept up to date
   applyTheme();
   setLang(S.set.lang);
   history.replaceState({}, '');

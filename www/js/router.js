@@ -8,7 +8,7 @@ export function railQuery(a, b, light = true) {
   const d = fastDist(a, b),
     f = v => v.toFixed(4);
   if (light)
-    return `[out:json][timeout:60];way[railway=rail][service!~"^(yard|spur|siding)$"](around:${Math.round(Math.max(8000, d * 0.22))},${f(a[0])},${f(a[1])},${f(b[0])},${f(b[1])});out tags geom qt;`;
+    return `[out:json][timeout:60];way[railway~"^(rail|narrow_gauge|preserved)$"][service!~"^(yard|spur|siding)$"](around:${Math.round(Math.max(8000, d * 0.22))},${f(a[0])},${f(a[1])},${f(b[0])},${f(b[1])});out tags geom qt;`;
   const pad = Math.max(8000, d * 0.25),
     py = pad / 110540,
     px = pad / (111320 * Math.cos((a[0] * Math.PI) / 180));
@@ -16,10 +16,10 @@ export function railQuery(a, b, light = true) {
     n = Math.max(a[0], b[0]) + py,
     w = Math.min(a[1], b[1]) - px,
     e = Math.max(a[1], b[1]) + px;
-  return `[out:json][timeout:120];way[railway=rail][service!~"^(yard|spur)$"](${f(s)},${f(w)},${f(n)},${f(e)});out tags geom qt;`;
+  return `[out:json][timeout:120];way[railway~"^(rail|narrow_gauge|preserved)$"][service!~"^(yard|spur)$"](${f(s)},${f(w)},${f(n)},${f(e)});out tags geom qt;`;
 }
 export const railQueryAround = (p, r) =>
-  `[out:json][timeout:60];way[railway=rail][service!~"^(yard|spur)$"](around:${r},${p[0].toFixed(4)},${p[1].toFixed(4)});out tags geom qt;`;
+  `[out:json][timeout:60];way[railway~"^(rail|narrow_gauge|preserved)$"][service!~"^(yard|spur)$"](around:${r},${p[0].toFixed(4)},${p[1].toFixed(4)});out tags geom qt;`;
 
 // Overpass ways in a compact form; nodes are identified by coordinates, which makes the download a third smaller.
 export function compactRails(elements) {

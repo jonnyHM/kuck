@@ -659,6 +659,7 @@ function openRecap(y) {
   if (recapYear() === y) setTimeout(() => ACT.yearOpen({ dataset: { y } }), 350);
 }
 Object.assign(globalThis.__kuck, {
+  saveHist: () => store.put('kv', 'hist', S.hist),
   enriching,
   quizFor: (m, n) => quizFor(m, n),
   planRecapNote,
@@ -731,6 +732,15 @@ Object.assign(globalThis.__kuck, {
     setLang(l);
   },
   tripLine: a => tripLine(a),
+  supCount: sim => supCount({ sim }),
+  lmap: () => ({
+    pts: LM.v ? linePts() : null,
+    sel: S.lineSel ?? null,
+    prog: LM.prog,
+    moving: !!LM.moving,
+    s: LM.v?.s,
+    shown: [...lineShown()],
+  }),
   cdText: (a, b) => cdText(a, b),
   pop: (m, a, ic) => popup(m, a, ic),
   ask2: (m, y, f, n, ic) => ask(m, y, f, n, ic),

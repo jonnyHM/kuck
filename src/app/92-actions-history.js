@@ -20,31 +20,8 @@ Object.assign(ACT, {
   // A backup file: the rides with what was seen, the settings, the recent stations and the saved routes (as stations and
   // time), as one readable text file. It goes to the phone's share menu (save to files, a cloud drive, e-mail).
   async backup(el) {
-    const { sched, askedNote, ...set } = S.set,
-      made = new Date();
-    // saved routes go in as what is needed to plan them again (the stations, the departure); their map, sights and texts
-    // (1-5 MB each) are downloaded again when one is opened after a restore
-    const trips = (
-      await Promise.all(
-        S.plans.map(async e => {
-          if (e.bk) return { title: e.title, dep: e.dep, st: e.bk.st };
-          const p = await planOf(e.id).catch(() => null);
-          return p?.legs?.length
-            ? { title: e.title, dep: e.dep, st: [p.legs[0].from, ...p.legs.map(l => l.to)].map(slimSt) }
-            : null;
-        }),
-      )
-    ).filter(Boolean);
-    const text = JSON.stringify({
-        app: 'kuck',
-        kind: 'backup',
-        v: 2,
-        made: made.toISOString(),
-        hist: S.hist,
-        set,
-        recent: S.recent,
-        trips,
-      }),
+    const made = new Date(),
+      text = JSON.stringify(await backupData(made)),
       name = `kuck-backup-${isoLocal(made).slice(0, 10)}.json`,
       P = Cap()?.Plugins;
     el.disabled = true;
@@ -52,12 +29,14 @@ Object.assign(ACT, {
       if (native() && P?.Filesystem && P?.Share) {
         const f = await P.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
         await P.Share.share({ title: name, files: [f.uri] });
+        bkMade(made);
       } else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
         a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        bkMade(made);
       }
     } catch (e) {
       if (!/cancel/i.test(String(e?.message))) popup(t('backupFail'), null, 'restore');
@@ -172,6 +151,7 @@ Object.assign(ACT, {
         tr = last?.trains?.[last.ti || 0];
       S.sum.byBus = S.forceBus ?? (ps.length ? !!ps.at(-1).bus : !!(tr?.bus && !tr.rail));
     } // forceBus: for the previews; a live ride has no planned legs
+    supCount(R);
     S.ride = null;
     unNote(7, ...AHEAD);
     store.del('kv', 'ride').catch(() => {});
@@ -309,3 +289,45 @@ Object.assign(ACT, {
     );
   },
 });
+
+// What a backup holds: the rides with what was seen, the settings, the recent stations and the saved routes (as the
+// stations and the time: their map, sights and texts, 1-5 MB each, are downloaded again when one is opened).
+async function backupData(made = new Date()) {
+  const { sched, askedNote, ...set } = S.set;
+  const trips = (
+    await Promise.all(
+      S.plans.map(async e => {
+        if (e.bk) return { title: e.title, dep: e.dep, st: e.bk.st };
+        const p = await planOf(e.id).catch(() => null);
+        return p?.legs?.length
+          ? { title: e.title, dep: e.dep, st: [p.legs[0].from, ...p.legs.map(l => l.to)].map(slimSt) }
+          : null;
+      }),
+    )
+  ).filter(Boolean);
+  return { app: 'kuck', kind: 'backup', v: 2, made: made.toISOString(), hist: S.hist, set, recent: S.recent, trips };
+}
+
+// A backup file was handed to the share menu (or downloaded): its date is shown, and the reminder waits again.
+function bkMade(made) {
+  S.set.bkAt = made.getTime();
+  saveSet();
+  if (S.screen !== 'data') return;
+  const card = $('.bkdue');
+  if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return go('data', false);
+  // the reminder steps back and folds away before the screen shows the new date
+  card.style.height = card.offsetHeight + 'px';
+  card.classList.add('out');
+  setTimeout(() => S.screen === 'data' && go('data', false), 320);
+}
+// Time for a backup file: some rides kept, and none saved yet or the last over BK_DAYS days ago.
+const BK_DAYS = 30;
+const bkDue = () => S.hist.length >= 3 && (!S.set.bkAt || Date.now() - S.set.bkAt > BK_DAYS * 864e5);
+// a date as on the data screen: with the time when it is today
+function bkWhen(ms) {
+  const d = new Date(ms),
+    today = d.toDateString() === new Date().toDateString();
+  return today
+    ? t('bkToday', d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }))
+    : d.toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' });
+}

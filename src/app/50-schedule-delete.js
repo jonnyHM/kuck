@@ -156,6 +156,7 @@ const POPIC = {
   bus: ['blue', 'bus'],
   video: ['red', 'photo'],
   eye: ['blue', 'eye'],
+  heart: ['blue', 'heart'],
 };
 const ICX = {
   offline: svg(
@@ -201,7 +202,16 @@ function popClose() {
   if (no && S.popYes) no();
   S.popYes = null;
 }
+// A small sheet slides back down while the dimming fades. A copy plays that, so the sheet itself is closed at once and
+// can be opened again straight away.
 const closeMenu = () => {
+  if (!sheetEl.hidden && sheetEl.classList.contains('small') && !calm.matches) {
+    const g = sheetEl.cloneNode(true);
+    g.classList.add('out');
+    g.inert = true;
+    sheetEl.after(g); // after the sheet: it is still the one #sheet finds
+    setTimeout(() => g.remove(), 280);
+  }
   sheetEl.hidden = true;
   sheetEl.classList.remove('small');
 };

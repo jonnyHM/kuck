@@ -26,9 +26,22 @@ const run = async (store, mode, fn) => {
     tx.onabort = () => rej(tx.error || q.error || new Error('storage'));
   });
 };
+// Told after each change that went through in the 'kv' store (the app keeps a safety copy of what matters, see safe()).
+let changed = null;
+export const onKv = fn => (changed = fn);
+const told = (s, k) => r => {
+  if (s === 'kv') changed?.(k);
+  return r;
+};
 export const store = {
   get: (s, k) => run(s, 'readonly', o => o.get(k)).catch(() => undefined),
-  put: (s, k, v) => run(s, 'readwrite', o => o.put(v, k)).catch(() => {}), // best effort (tiles, photos, settings)
-  must: (s, k, v) => run(s, 'readwrite', o => o.put(v, k)), // fails loudly: a new trip that could not be stored must not be shown as saved
-  del: (s, k) => run(s, 'readwrite', o => o.delete(k)).catch(() => {}),
+  put: (s, k, v) =>
+    run(s, 'readwrite', o => o.put(v, k))
+      .then(told(s, k))
+      .catch(() => {}), // best effort (tiles, photos, settings)
+  must: (s, k, v) => run(s, 'readwrite', o => o.put(v, k)).then(told(s, k)), // fails loudly: a new trip that could not be stored must not be shown as saved
+  del: (s, k) =>
+    run(s, 'readwrite', o => o.delete(k))
+      .then(told(s, k))
+      .catch(() => {}),
 };

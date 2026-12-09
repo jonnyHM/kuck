@@ -513,3 +513,63 @@ VIEW.passport = () => {
       : `<p class="muted mt">${t('ppEmpty')}</p>`
   }`;
 };
+
+// A gentle question after every SUP_EVERY finished rides, to people who do not support Kuck yet. It comes once the
+// ride's summary is done with (saved, or not saved), as a small window on the next screen, never during planning or a
+// ride. "Not now" waits another SUP_EVERY rides; from the second time on, "Don't ask again" ends it for good. Simulated
+// rides do not count.
+const SUP_EVERY = 5;
+function supCount(R) {
+  if (R.sim || isSup() || S.set.supNever) return;
+  S.set.supRides = (S.set.supRides || 0) + 1;
+  if (S.set.supRides >= SUP_EVERY) {
+    S.set.supRides = 0;
+    S.set.supAsked = (S.set.supAsked || 0) + 1;
+    S.supAsk = S.set.supAsked; // asked when this ride's summary is left
+  }
+  saveSet();
+}
+// a moment after the next screen has come in, so the window does not ride on the screen change
+function supAskSoon() {
+  if (!S.supAsk || isSup()) return;
+  const n = S.supAsk;
+  S.supAsk = 0;
+  setTimeout(() => {
+    if (popOpen() || S.ride) return;
+    let e = $('#pop');
+    if (!e) {
+      document.body.insertAdjacentHTML('beforeend', '<div id="pop" role="alertdialog" aria-modal="true" hidden></div>');
+      e = $('#pop');
+    }
+    e.innerHTML = `<div class="popcard supq">${popIcon('heart')}<b>${t('supAskT')}</b><p>${t('supAskX')}</p><div class="row"><button class="pill line" data-a="supAskNo">${t('supAskLater')}</button><button class="pill dark" data-a="supAskYes">${t('supRow')}</button></div>${n > 1 ? `<button class="link supnever" data-a="supAskNever">${t('supAskNever')}</button>` : ''}</div>`;
+    e.hidden = false;
+  }, 700);
+}
+// Leaving the window: a small lift first (anticipation), then it sinks and fades with the shade (slow out); the
+// next step follows once it is gone.
+function supAskClose(then) {
+  const e = $('#pop'),
+    c = e?.querySelector('.supq');
+  if (!c || calm.matches) return (popClose(), then?.());
+  if (c.classList.contains('out')) return;
+  c.classList.add('out');
+  e.classList.add('popout');
+  setTimeout(() => {
+    e.classList.remove('popout');
+    popClose();
+    then?.();
+  }, 340);
+}
+Object.assign(ACT, {
+  supAskYes() {
+    supAskClose(() => go('support'));
+  },
+  supAskNo() {
+    supAskClose();
+  },
+  supAskNever() {
+    S.set.supNever = true;
+    saveSet();
+    supAskClose();
+  },
+});

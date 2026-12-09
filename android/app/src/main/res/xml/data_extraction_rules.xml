@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: the safety copy goes to the Google backup and moves to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="kuck-safe-a.json" />
+        <include domain="file" path="kuck-safe-b.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="kuck-safe-a.json" />
+        <include domain="file" path="kuck-safe-b.json" />
+    </device-transfer>
+</data-extraction-rules>

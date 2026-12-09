@@ -92,27 +92,8 @@ async function restoreFile(file) {
   } catch {
     /* not a text file of ours */
   }
-  if (
-    !b ||
-    b.app !== 'kuck' ||
-    b.kind !== 'backup' ||
-    !Array.isArray(b.hist) ||
-    b.hist.some(h => !h || typeof h.title !== 'string' || !Array.isArray(h.items))
-  )
-    return popup(t('restoreBad'), null, 'restore');
-  const key = h => h.date + '|' + h.title,
-    have = new Set(S.hist.map(key)),
-    add = b.hist.filter(h => !have.has(key(h)));
-  const titles = new Set(S.plans.map(p => p.title)),
-    trips = (Array.isArray(b.trips) ? b.trips : []).filter(
-      x =>
-        x &&
-        typeof x.title === 'string' &&
-        Array.isArray(x.st) &&
-        x.st.length >= 2 &&
-        x.st.every(okSt) &&
-        !titles.has(x.title),
-    );
+  if (!okBackup(b)) return popup(t('restoreBad'), null, 'restore');
+  const { add, trips } = backupNew(b);
   const q =
     t(
       'restoreQ',
@@ -124,49 +105,7 @@ async function restoreFile(file) {
     q,
     t('restoreYes'),
     async () => {
-      // saved routes from the file join the list; each is planned again (downloaded) when it is first opened
-      if (trips.length) {
-        const now = Date.now().toString(36);
-        S.plans = [
-          ...S.plans,
-          ...trips.map((x, i) => ({
-            id: `r${now}${i}`,
-            title: x.title,
-            mb: 0,
-            dep: typeof x.dep === 'string' ? x.dep : null,
-            todo: false,
-            legs: x.st.slice(1).map((y, k) => [x.st[k].name, y.name]),
-            bk: { st: x.st.map(slimSt) },
-          })),
-        ];
-        await store.put('kv', 'plans', S.plans);
-      }
-      S.hist = [...S.hist, ...add].sort((x, y) => (y.date || 0) - (x.date || 0));
-      await store.put('kv', 'hist', S.hist);
-      if (b.set && typeof b.set === 'object') {
-        const { sched, askedNote, voice, iconNow, fb, ...rest } = b.set;
-        S.set = { ...S.set, ...rest, cats: { ...(rest.cats || S.set.cats) }, fb: mergeFb(S.set.fb, fb) };
-        await saveSet();
-        applyTheme();
-        applyAccent();
-        setLang(S.set.lang);
-        const ic = isSup() ? iconNative(S.set.icon || 'std') : 'std';
-        if (native() && ic !== S.set.iconNow)
-          try {
-            await Cap()?.Plugins?.KeepAlive?.setIcon?.({ icon: ic });
-            S.set.iconNow = ic;
-            saveSet();
-          } catch {
-            /* the icon stays as it was */
-          }
-      } // the voice is a number on the phone it was chosen on: not taken over
-      if (Array.isArray(b.recent)) {
-        S.recent = [...S.recent, ...b.recent.filter(r => r && r.name && !S.recent.some(o => o.name === r.name))].slice(
-          0,
-          5,
-        );
-        store.put('kv', 'recent', S.recent);
-      }
+      await useBackup(b);
       go('data', false);
       toast(
         `<span>${t('restoreDone', add.length)}${trips.length ? ' · ' + t('restoreTripsDone', trips.length) : ''}</span>`,
@@ -176,6 +115,79 @@ async function restoreFile(file) {
     t('close'),
     'restore',
   );
+}
+// a backup of ours, with rides that can be shown
+const okBackup = b =>
+  !!b &&
+  b.app === 'kuck' &&
+  b.kind === 'backup' &&
+  Array.isArray(b.hist) &&
+  !b.hist.some(h => !h || typeof h.title !== 'string' || !Array.isArray(h.items));
+// what a backup would add: rides not on the phone yet, saved routes not in the list yet
+function backupNew(b) {
+  const key = h => h.date + '|' + h.title,
+    have = new Set(S.hist.map(key)),
+    titles = new Set(S.plans.map(p => p.title));
+  return {
+    add: b.hist.filter(h => !have.has(key(h))),
+    trips: (Array.isArray(b.trips) ? b.trips : []).filter(
+      x =>
+        x &&
+        typeof x.title === 'string' &&
+        Array.isArray(x.st) &&
+        x.st.length >= 2 &&
+        x.st.every(okSt) &&
+        !titles.has(x.title),
+    ),
+  };
+}
+// Bring a backup in. Rides already on the phone stay; rides from the backup that are not here yet are added; saved
+// routes join the list and are planned again (downloaded) when first opened; the settings are taken from the backup.
+async function useBackup(b) {
+  const { add, trips } = backupNew(b);
+  if (trips.length) {
+    const now = Date.now().toString(36);
+    S.plans = [
+      ...S.plans,
+      ...trips.map((x, i) => ({
+        id: `r${now}${i}`,
+        title: x.title,
+        mb: 0,
+        dep: typeof x.dep === 'string' ? x.dep : null,
+        todo: false,
+        legs: x.st.slice(1).map((y, k) => [x.st[k].name, y.name]),
+        bk: { st: x.st.map(slimSt) },
+      })),
+    ];
+    await store.put('kv', 'plans', S.plans);
+  }
+  S.hist = [...S.hist, ...add].sort((x, y) => (y.date || 0) - (x.date || 0));
+  await store.put('kv', 'hist', S.hist);
+  if (b.set && typeof b.set === 'object') {
+    const { sched, askedNote, voice, iconNow, fb, ...rest } = b.set;
+    S.set = { ...S.set, ...rest, cats: { ...(rest.cats || S.set.cats) }, fb: mergeFb(S.set.fb, fb) };
+    await saveSet();
+    applyTheme();
+    applyAccent();
+    setLang(S.set.lang);
+    const ic = isSup() ? iconNative(S.set.icon || 'std') : 'std';
+    if (native() && ic !== S.set.iconNow)
+      try {
+        await Cap()?.Plugins?.KeepAlive?.setIcon?.({ icon: ic });
+        S.set.iconNow = ic;
+        saveSet();
+      } catch {
+        /* the icon stays as it was */
+      }
+  } // the voice is a number on the phone it was chosen on: not taken over
+  if (Array.isArray(b.recent)) {
+    S.recent = [...S.recent, ...b.recent.filter(r => r && r.name && !S.recent.some(o => o.name === r.name))].slice(
+      0,
+      5,
+    );
+    store.put('kv', 'recent', S.recent);
+  }
+  return { add, trips };
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'trtime') {

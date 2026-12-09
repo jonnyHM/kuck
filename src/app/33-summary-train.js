@@ -619,29 +619,31 @@ async function drawWmap(refit) {
     wmapTouch(c);
   }
 }
-function wmapTouch(c) {
+// M: the map's state (view, box, smallest scale), draw: draws it again, onTap: a single tap at (x, y), if wanted
+function wmapTouch(c, M = WM, draw = drawWmap, onTap = null) {
   const P = new Map();
   let last = null,
     raf = 0,
-    tap = 0;
+    tap = 0,
+    from = null; // where a single finger went down
   const redraw = () => {
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
-        drawWmap();
+        draw();
       });
   };
   const clamp = () => {
-    const V = WM.v;
-    V.s = Math.max(WM.min, Math.min(4000, V.s));
-    const m = Math.max(0, 85 - WM.box.h / 2 / V.s);
+    const V = M.v;
+    V.s = Math.max(M.min, Math.min(4000, V.s));
+    const m = Math.max(0, 85 - M.box.h / 2 / V.s);
     V.cla = Math.max(-m, Math.min(m, V.cla));
     V.clo = ((V.clo + 540) % 360) - 180;
   }; // the poles stay at the edge
   // keep the place under (x, y) under the finger while the scale changes from s0 to V.s
   const zoomAt = (x, y, f) => {
-    const V = WM.v,
-      b = WM.box,
+    const V = M.v,
+      b = M.box,
       k = Math.cos((Math.max(-60, Math.min(60, V.cla)) * Math.PI) / 180),
       dx = x - b.w / 2,
       dy = y - b.h / 2;
@@ -666,21 +668,22 @@ function wmapTouch(c) {
     }
     P.set(e.pointerId, pos(e));
     last = null;
+    from = P.size === 1 ? pos(e) : null;
     if (P.size === 1) {
       const now = Date.now();
       if (now - tap < 300) {
-        drawWmap(true);
+        draw(true);
         tap = 0;
       } else tap = now;
     }
   });
   c.addEventListener('pointermove', e => {
-    if (!P.has(e.pointerId) || !WM.v) return;
+    if (!P.has(e.pointerId) || !M.v) return;
     const p = pos(e),
       q = P.get(e.pointerId);
     P.set(e.pointerId, p);
     if (P.size === 1) {
-      const V = WM.v,
+      const V = M.v,
         k = Math.cos((Math.max(-60, Math.min(60, V.cla)) * Math.PI) / 180);
       V.cla += (p[1] - q[1]) / V.s;
       V.clo -= (p[0] - q[0]) / (k * V.s);
@@ -691,7 +694,7 @@ function wmapTouch(c) {
         mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       if (last) {
         zoomAt(mid[0], mid[1], dist / last.dist);
-        const V = WM.v,
+        const V = M.v,
           k = Math.cos((Math.max(-60, Math.min(60, V.cla)) * Math.PI) / 180);
         V.cla += (mid[1] - last.mid[1]) / V.s;
         V.clo -= (mid[0] - last.mid[0]) / (k * V.s);
@@ -702,6 +705,9 @@ function wmapTouch(c) {
     redraw();
   });
   const up = e => {
+    const p = pos(e);
+    if (onTap && from && e.type === 'pointerup' && Math.hypot(p[0] - from[0], p[1] - from[1]) < 8) onTap(p[0], p[1]);
+    from = null;
     P.delete(e.pointerId);
     last = null;
   };

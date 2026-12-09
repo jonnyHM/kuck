@@ -50,7 +50,7 @@ Object.assign(VIEW, {
       ],
       mph() ? 'mph' : 'kmh',
     )}
-    <div class="mt">${row('sound', t('soundT'), snd)}${row('filters', t('show'), shw)}${row('rideset', t('rideSetT'), t('rideSetSub'))}${toggle('quick', 'quickOpt', 'quickSub')}${row('data', t('dataT'), t('dataSub', S.hist.length))}${row('about', t('aboutApp'), t('licences'))}</div>`;
+    <div class="mt">${row('sound', t('soundT'), snd)}${row('filters', t('show'), shw)}${row('rideset', t('rideSetT'), t('rideSetSub'))}${toggle('quick', 'quickOpt', 'quickSub')}${row('data', t('dataT'), t(bkDue() ? 'dataSubDue' : 'dataSub', S.hist.length))}${row('about', t('aboutApp'), t('licences'))}</div>`;
   },
   // During the ride: the three technical switches
   rideset() {
@@ -160,6 +160,10 @@ Object.assign(VIEW, {
     return `${top(t('dataT'), 'settings')}
     <p class="lead mt">${t('dataWhere')}</p>
     <div class="stats mt"><div><b>${S.hist.length}</b><small>${t('trips')}</small></div><div><b>${S.plans.length}</b><small>${t('saved')}</small></div><div><b>${S.hist.reduce((a, h) => a + (h.km || 0), 0)}</b><small>km</small></div></div>
+    ${bkDue() ? `<div class="bkdue mt">${I.clock}<p>${t(S.set.bkAt ? 'bkDueOld' : 'bkDueNone', BK_DAYS)}</p></div>` : ''}
+    <div class="bkstate mt"><p><span>${t('bkFile')}</span><b>${S.set.bkAt ? bkWhen(S.set.bkAt) : t('bkNever')}</b></p>${
+      native() ? `<p><span>${t('safeCopy')}</span><b>${safeAt ? bkWhen(safeAt) : t('bkNever')}</b></p>` : ''
+    }</div>
     <button class="pill dark wide mt" data-a="backup">${t('backupDo')}</button>
     <button class="pill line wide" data-a="restorePick">${t('restoreDo')}</button><input type="file" id="bkfile" accept=".json,application/json" hidden>
     <div class="mt">${toggle('previews', 'prevOpt', 'prevSub')}</div>
@@ -210,6 +214,7 @@ Object.assign(VIEW, {
     ${row('Weather along the route', 'Weather data by Open-Meteo.com · CC BY 4.0', 'https://open-meteo.com/')}
     ${row('Country borders', 'Made with Natural Earth · public domain', 'https://www.naturalearthdata.com/')}
     ${row('Station search', 'Photon by komoot, with Nominatim as fallback · data © OpenStreetMap contributors', 'https://photon.komoot.io')}
+    ${row('Scenic lines', 'Kuck’s own selection: lines that published lists by travel guides, rail operators and tourist boards name as scenic, among them Interrail, Lonely Planet, National Geographic, Time Out, Rough Guides, Wanderlust, Euronews, VIA Rail, SNCF Connect, Deutsche Bahn, Visit Scotland, Visit Greece, Visit Nordic and USA Today 10Best · stations © OpenStreetMap contributors, found through Nominatim', 'https://www.interrail.com/en/plan-your-trip/tips-and-tricks/trains-europe/scenic-trains')}
     ${row('Texts', 'Wikipedia · CC BY-SA · every text links to its article')}
     ${row('Photos', 'Wikimedia Commons · author and licence are shown on every photo')}
     ${row('Orchestra sounds of the melodies', 'Versilian Studios Chamber Orchestra 2, Community Edition (VSCO 2 CE) by Sam Gossner · CC0 · real recordings of horn, strings, harp, organ, woodwinds, trombone, timpani and glockenspiel', 'https://github.com/sgossner/VSCO-2-CE')}

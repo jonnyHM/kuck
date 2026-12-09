@@ -8,10 +8,11 @@ import { LANGS, NAME, VERSION, SOURCE_URL } from './config.js';
 import { legal } from './legal.js';
 import { houseStore } from './bstore.js';
 import { learned } from './learn.js';
-import { store } from './store.js';
+import { onKv, store } from './store.js';
 import * as net from './net.js';
 import {
   planLeg,
+  canPlan,
   reroute,
   liveLeg,
   reverseLeg,
@@ -41,10 +42,11 @@ import { bordersOf, countryName, countryAt, loadCountries } from './borders.js';
 import { legSky } from './weather.js';
 import { lookWhere, legSun, againstSun } from './look.js';
 import { makeQuiz } from './quiz.js';
+import { SCENIC, scenicGroups, CONTS, lineKm, lineTourist, lineSeasonal } from './scenic.js';
 import { fetchMore, fetchWiki, fetchDesc } from './wiki.js';
 import { Dem } from './dem.js';
 import { Cover } from './cover.js';
-import { CAT_KEYS, select, seatAdvice } from './sights.js';
+import { CAT_KEYS, select, selectVisible, seatAdvice } from './sights.js';
 import { Tracker, gps } from './tracker.js';
 import { busAt, vmaxAt, railRevs, detour, passedOff, sameTrack, lateLeg } from './ridelogic.js';
 import { sunAlt, sunTimes, DARK_ALT } from './sun.js';

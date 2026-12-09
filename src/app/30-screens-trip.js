@@ -16,7 +16,7 @@ const VIEW = {
       )
       .join('')}
       <label>${t('when')}<span class="row"><span class="inp whenf">${I.clock}<b>${S.when ? day(S.when) + ' · ' + hm(S.when) : t('leaveNow')}</b><input type="datetime-local" id="when" value="${S.when ? isoLocal(S.when) : ''}" min="${isoLocal(new Date())}"></span>${S.when ? `<button class="sq" data-a="clearWhen" aria-label="${t('leaveNow')}">${I.x}</button>` : ''}</span></label></div>
-    <div class="row sp wrap"><button class="link" data-a="flipStops">${I.swap}${t('flip')}</button><button class="link" data-a="live" data-net>${I.gps}${t('goLive')}</button></div>
+    <div class="row sp wrap"><button class="link" data-a="flipStops">${I.swap}${t('flip')}</button><button class="link" data-a="live" data-net>${I.gps}${t('goLive')}</button><button class="link" data-a="go" data-to="lines">${I.map}${t('scenicT')}</button></div>
     ${jobsShown()
       .map(
         j =>
@@ -41,8 +41,9 @@ const VIEW = {
       L = p.legs[S.legI],
       tr = L.trains?.[L.ti || 0],
       dep = S.dep || new Date(tr?.dep || L.mdep || Date.now());
-    if (L.pool) L.sights = select(L.pool, L.route.len, prefs()); // apply the current filters without any request
     const at = x => (tr ? timeAt(L, x.s0) : +dep + (x.s0 / 25) * 1000); // timetable time at the sight, else ~90 km/h from the chosen time
+    // the current filters, without any request; sights too dark at their time make room for ones that can be seen
+    if (L.pool) L.sights = selectVisible(L.pool, L.route.len, prefs(), x => isDark(x, new Date(at(x))));
     const dark = L.sights.filter(x => isDark(x, new Date(at(x)))),
       lit = L.sights.filter(x => !dark.includes(x) && !isOff(L, x)),
       nOff = L.sights.filter(x => isOff(L, x)).length;

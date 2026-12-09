@@ -247,7 +247,7 @@ export async function railsLeg(leg) {
     pts = [];
   for (let i = 0; i < r.n; i += 40) pts.push(r.lat[i].toFixed(4), r.lon[i].toFixed(4));
   pts.push(r.lat[r.n - 1].toFixed(4), r.lon[r.n - 1].toFixed(4));
-  const q = `[out:json][timeout:25];way[railway=rail][!service](around:4000,${pts.join(',')});out tags geom qt;`;
+  const q = `[out:json][timeout:25];way[railway~"^(rail|narrow_gauge|preserved)$"][!service](around:4000,${pts.join(',')});out tags geom qt;`;
   return trimRails(compactRails((await overpass(q, 25000, 1, 30000)).elements), r);
 }
 // ---- head start ----
@@ -308,6 +308,24 @@ async function replay(w, route, step) {
     }
     if (end && i >= w.events.length) return w.sights;
     await sleep(150);
+  }
+}
+// Whether a ride between two stations can be planned, and how: 'train' (the timetable has one), 'map' (the map's
+// tracks), or the reason it cannot ('noconn', 'noroute', 'nostation', 'window', 'timetable', 'error'): 'window' is a
+// date the timetable does not cover, 'timetable' a timetable server that did not answer. Asks the same sources as
+// planLeg but spends no quota and fetches no sights. Used by the line check of the test builds.
+export async function canPlan(from, to, when) {
+  try {
+    if ((await seek(from, to, when)).length) return 'train';
+  } catch (e) {
+    if (e.message === 'window' || e.message === 'timetable') return e.message;
+  }
+  if (!(from.station && to.station) || fastDist([from.lat, from.lon], [to.lat, to.lon]) > 250000) return 'noconn';
+  try {
+    await mapTrack(from, to);
+    return 'map';
+  } catch (e) {
+    return ['noroute', 'nostation'].includes(e.message) ? e.message : 'error';
   }
 }
 // A planned leg: the train (Transitous) or the map's tracks, then sights from Wikidata. Rivers, vineyards,
@@ -423,7 +441,7 @@ export async function enrichLeg(leg, ctx) {
     ),
   );
   const isFlag = e =>
-    e.tags?.railway === 'rail' ||
+    /^(rail|narrow_gauge|preserved)$/.test(e.tags?.railway) ||
     (e.tags?.highway && e.type === 'way') ||
     e.tags?.wall === 'noise_barrier' ||
     e.tags?.barrier === 'noise_barrier';

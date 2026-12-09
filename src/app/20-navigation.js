@@ -73,6 +73,7 @@ function go(screen, push = true, play = false) {
     move = from !== screen && app.isConnected && !calm.matches && app.innerHTML;
   if (from === 'gen' && screen !== 'gen') leaveGen();
   if (from === 'year' && screen !== 'year') leaveYear();
+  if (from === 'summary' && ['home', 'history', 'miles'].includes(screen)) supAskSoon(); // the ride's summary is done with
   let ghost = null,
     rects = null;
   if (move) {
@@ -168,8 +169,7 @@ function back() {
     return true;
   }
   if (!sheetEl.hidden) {
-    sheetEl.hidden = true;
-    sheetEl.classList.remove('small');
+    closeMenu();
     globalThis.speechSynthesis?.cancel();
     return true;
   }

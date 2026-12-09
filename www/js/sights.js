@@ -102,9 +102,9 @@ export function buildQuery(route, prefs, opts = {}) {
     for (let i = P.length - 1; i >= 0; i--) if (!/vineyard|wind|railway~/.test(P[i][1])) P.splice(i, 1);
     if (opts.rails)
       L.push(
-        [250, 'way[railway=rail][tunnel]'],
-        [250, 'way[railway=rail][bridge]'],
-        [250, 'way[railway=rail][cutting]'],
+        [250, 'way[railway~"^(rail|narrow_gauge|preserved)$"][tunnel]'],
+        [250, 'way[railway~"^(rail|narrow_gauge|preserved)$"][bridge]'],
+        [250, 'way[railway~"^(rail|narrow_gauge|preserved)$"][cutting]'],
       );
     if (opts.roads) {
       const hw = 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|busway)(_link)?$"]';
@@ -391,7 +391,7 @@ export function analyse(route, elements, { ele = null, prefs = {} } = {}) {
   const G = k => grids[k] || (grids[k] = new Grid());
   for (const el of elements) {
     const t = el.tags || {};
-    if (t.railway === 'rail') continue;
+    if (/^(rail|narrow_gauge|preserved)$/.test(t.railway)) continue; // track: also narrow gauge and old heritage tags
     const cat = classify(t);
     if (cat === 'stations') {
       if (el.lat != null) stPts.push({ id: 'n' + el.id, t, lat: el.lat, lon: el.lon });
@@ -754,6 +754,20 @@ export function select(pool, len, prefs = {}, WIN = VARIETY_M) {
     for (const x of left) if (x.cat === c.cat && Math.abs(x.s0 - c.s0) < WIN) pen.set(x, pen.get(x) + 1);
   }
   return chosen.sort((a, b) => a.s0 - b.s0);
+}
+// After dark: a chosen sight that is too dark to see at its time (dark(c) true) gives its place to the next sight of the
+// pool that can be seen then (a floodlit one, a town, or one still in daylight on the same ride). The dark ones stay in
+// the list, so the trip screen can show them greyed. Without dark ones the choice is the usual one.
+export function selectVisible(pool, len, prefs, dark) {
+  const all = select(pool, len, prefs),
+    gone = all.filter(dark);
+  if (!gone.length) return all;
+  const seen = select(
+    pool.filter(c => !dark(c)),
+    len,
+    prefs,
+  );
+  return [...seen, ...gone.filter(c => !seen.includes(c))].sort((a, b) => a.s0 - b.s0);
 }
 export function seatAdvice(sights) {
   const c = { L: 0, R: 0, B: 0 };

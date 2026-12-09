@@ -1,3 +1,11 @@
+/* The status bar and the gesture bar: env() where the phone's web view gives it, else the values Capacitor's
+   SystemBars writes on the page (on some web views env() reads 0 while the page still runs under the bars). */
+:root {
+  --sa-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sa-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --sa-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --sa-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+}
 /* Colours: every colour is a variable. Light values first, dark values second (html.dk, set by the theme setting). */
 :root {
   --c-111111: #111111;
@@ -202,7 +210,7 @@ svg {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px);
+  padding: calc(var(--sa-top) + 20px) 24px calc(var(--sa-bottom) + 24px);
   max-width: 520px;
   margin: 0 auto;
 }
@@ -1068,7 +1076,7 @@ a.opt {
 .photo .ic {
   position: absolute;
   left: 16px;
-  top: calc(env(safe-area-inset-top) + 16px);
+  top: calc(var(--sa-top) + 16px);
 }
 .photo small {
   position: absolute;
@@ -1623,7 +1631,7 @@ h1.tight {
   color: var(--blue);
 }
 #sheet .body {
-  padding-top: calc(env(safe-area-inset-top) + 20px);
+  padding-top: calc(var(--sa-top) + 20px);
 }
 /* availability strip on the trip screen */
 .avail {
@@ -1895,7 +1903,7 @@ h1.tight {
   bottom: 0;
   max-width: 520px;
   margin: 0 auto;
-  padding: 16px 24px calc(env(safe-area-inset-bottom) + 18px);
+  padding: 16px 24px calc(var(--sa-bottom) + 18px);
   background: linear-gradient(to bottom, var(--bg0), var(--bg) 38%);
   z-index: 10;
   animation: rise 0.35s 0.1s var(--ease) both;
@@ -2082,7 +2090,7 @@ i.shimmer.w40 {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + var(--sa-bottom));
   z-index: 60;
   display: flex;
   align-items: center;
@@ -2275,7 +2283,7 @@ i.shimmer.w40 {
   inset: 0;
   max-width: none;
   background: rgba(0, 0, 0, 0.28);
-  padding: 0 12px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -2285,8 +2293,10 @@ i.shimmer.w40 {
 }
 #sheet.small .menu {
   width: 100%;
-  max-width: 496px;
-  max-height: calc(100% - 24px);
+  max-width: 520px;
+  max-height: calc(100% - var(--sa-top) - 12px);
+  border-radius: 22px 22px 0 0;
+  padding-bottom: calc(var(--sa-bottom) + 14px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -2318,7 +2328,7 @@ body:has(#alert:not([hidden])) {
   inset: 0;
   max-width: 520px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px);
+  padding: calc(var(--sa-top) + 20px) 24px calc(var(--sa-bottom) + 24px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2841,8 +2851,8 @@ body:has(#alert:not([hidden])) {
 }
 body:has(#alert:not([hidden])) #toast {
   bottom: auto;
-  top: calc(env(safe-area-inset-top) + 12px);
-  transform: translateY(calc(-100% - env(safe-area-inset-top) - 40px));
+  top: calc(var(--sa-top) + 12px);
+  transform: translateY(calc(-100% - var(--sa-top) - 40px));
 }
 body:has(#alert:not([hidden])) #toast.on {
   transform: none;
@@ -3244,21 +3254,21 @@ details.chg small {
   font-weight: 500;
   text-align: center;
   line-height: 22px;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--sa-top);
   transition: height 0.25s var(--ease);
 }
 .off #netbar {
-  height: calc(22px + env(safe-area-inset-top));
+  height: calc(22px + var(--sa-top));
 }
 .off #app,
 .off #alert {
-  padding-top: calc(env(safe-area-inset-top) + 44px);
+  padding-top: calc(var(--sa-top) + 44px);
 }
 .off #sheet .photo .ic.round {
-  top: calc(env(safe-area-inset-top) + 34px);
+  top: calc(var(--sa-top) + 34px);
 }
 .off #sheet:not(.small) .body:first-child {
-  padding-top: calc(env(safe-area-inset-top) + 40px);
+  padding-top: calc(var(--sa-top) + 40px);
 }
 .off [data-net] {
   opacity: 0.38;
@@ -3682,7 +3692,7 @@ details.chg small + small {
 #nowp {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  bottom: calc(var(--sa-bottom) + 20px);
   z-index: 55;
   display: flex;
   align-items: center;
@@ -3704,7 +3714,7 @@ details.chg small + small {
   opacity: 1;
 }
 body:has(.float:not(:empty)) #nowp {
-  bottom: calc(env(safe-area-inset-bottom) + 96px);
+  bottom: calc(var(--sa-bottom) + 96px);
 }
 #nowp .np {
   display: flex;
@@ -4079,7 +4089,7 @@ body:has(.float:not(:empty)) #nowp {
 }
 #alert.phzoom .aph {
   position: fixed;
-  inset: calc(env(safe-area-inset-top) + 64px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  inset: calc(var(--sa-top) + 64px) 12px calc(var(--sa-bottom) + 12px);
   z-index: 30;
   width: auto;
   height: auto;
@@ -5503,14 +5513,14 @@ body:has(.float:not(:empty)) #nowp {
 /* the summary's buttons stay at the bottom while the list scrolls under them, fading out behind */
 .sumfoot {
   position: sticky;
-  bottom: calc(-24px - env(safe-area-inset-bottom, 0px));
+  bottom: calc(-24px - var(--sa-bottom));
   z-index: 3;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 0 -24px calc(-24px - env(safe-area-inset-bottom, 0px));
-  padding: 30px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  margin: 0 -24px calc(-24px - var(--sa-bottom));
+  padding: 30px 24px calc(24px + var(--sa-bottom));
   background: linear-gradient(to bottom, var(--bg0), var(--bg) 30px);
   pointer-events: none;
 }
@@ -5547,7 +5557,7 @@ body:has(.float:not(:empty)) #nowp {
   padding-top: 0;
 }
 .off #netbar {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--sa-top);
 }
 /* the sight page's back button stays above the text block, which overlaps it when there is no photo */
 .photo .ic {
@@ -6124,7 +6134,7 @@ body:has(.float:not(:empty)) #nowp {
   z-index: 5;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 18px) 24px calc(env(safe-area-inset-bottom) + 26px);
+  padding: calc(var(--sa-top) + 18px) 24px calc(var(--sa-bottom) + 26px);
   overflow: hidden;
   touch-action: manipulation;
   user-select: none;
@@ -6885,7 +6895,7 @@ body:has(.float:not(:empty)) #nowp {
   background: rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: flex-end;
-  padding: 0 12px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 0 12px calc(var(--sa-bottom) + 12px);
   animation: fade 0.2s var(--ease);
 }
 .ysh-card {
@@ -8690,15 +8700,15 @@ body:has(.float:not(:empty)) #nowp {
   #alert,
   #sheet {
     max-width: 760px;
-    padding-top: calc(env(safe-area-inset-top) + 8px);
-    padding-left: calc(env(safe-area-inset-left) + 24px);
-    padding-right: calc(env(safe-area-inset-right) + 24px);
+    padding-top: calc(var(--sa-top) + 8px);
+    padding-left: calc(var(--sa-left) + 24px);
+    padding-right: calc(var(--sa-right) + 24px);
   }
   /* bottom buttons: one compact row, without the note under them */
   .float {
     max-width: 760px;
-    padding: 8px calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 8px)
-      calc(env(safe-area-inset-left) + 24px);
+    padding: 8px calc(var(--sa-right) + 24px) calc(var(--sa-bottom) + 8px)
+      calc(var(--sa-left) + 24px);
   }
   .float .note {
     display: none;
@@ -8738,9 +8748,9 @@ body:has(.float:not(:empty)) #nowp {
   #alert > .row.sp {
     grid-column: auto;
     position: absolute;
-    top: calc(env(safe-area-inset-top) + 8px);
-    left: calc(env(safe-area-inset-left) + 24px);
-    right: calc(env(safe-area-inset-right) + 24px);
+    top: calc(var(--sa-top) + 8px);
+    left: calc(var(--sa-left) + 24px);
+    right: calc(var(--sa-right) + 24px);
   }
   #alert > .mid {
     grid-column: 1;
@@ -8900,7 +8910,7 @@ body:has(.float:not(:empty)) #nowp {
 /* Landscape recap: picture left, words and number right */
 @media (orientation: landscape) and (max-height: 540px) {
   .story {
-    padding: calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 10px);
+    padding: calc(var(--sa-top) + 8px) 24px calc(var(--sa-bottom) + 10px);
   }
   .story .top2 {
     margin-top: 4px;
@@ -9430,4 +9440,354 @@ body:has(.float:not(:empty)) #nowp {
 }
 .quizend .note.rise {
   animation: rise 0.4s var(--ease) 0.62s both;
+}
+/* scenic lines: the line chosen on the map, with its button */
+.lsel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lsel .pill {
+  flex-shrink: 0;
+}
+/* the chosen line's row comes up past its place and settles; its button follows a moment later */
+.lsel {
+  animation: lselin 0.42s var(--spring) both;
+}
+.lsel .pill {
+  animation: lselin 0.46s var(--spring) 0.09s both;
+}
+@keyframes lselin {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lsel,
+  .lsel .pill {
+    animation: none;
+  }
+}
+/* scenic lines: one row with the search field and the button for sorting and filters; these open in a sheet */
+.lq {
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.lfbtn {
+  position: relative;
+  flex-shrink: 0;
+}
+.lfn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+  font:
+    600 12px/20px Inter,
+    system-ui,
+    sans-serif;
+  font-style: normal;
+  text-align: center;
+}
+.lsheet {
+  padding: 16px 16px 14px;
+}
+.lsheet .cap {
+  display: block;
+  margin: 12px 0 8px;
+}
+.lsheet .cap:first-child {
+  margin-top: 0;
+}
+.lsheet .chips {
+  gap: 8px;
+}
+.lsfoot {
+  margin-top: 18px;
+}
+.lcount {
+  margin: 12px 0 0;
+}
+/* the number on the filter button hops when it changes; a chip just chosen in the sheet pops past its size */
+.lfn.bump {
+  animation: lfnbump 0.36s var(--spring);
+}
+@keyframes lfnbump {
+  0% {
+    transform: scale(0.5);
+  }
+  100% {
+    transform: none;
+  }
+}
+.lsheet .chip.picked {
+  animation: chippick 0.32s var(--inout);
+}
+@keyframes chippick {
+  0% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(0.94);
+  }
+  65% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lfn.bump,
+  .lsheet .chip.picked {
+    animation: none;
+  }
+}
+/* scenic lines: the note on a tourist or seasonal train, with its icon */
+.ltag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: var(--mute);
+}
+.ltag svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+/* The support question, a small window after a ride's summary. In: the card rises past its place and settles (the
+   popups' spring), then its parts follow one after another (overlapping action): the icon pops past its size, the
+   heart beats once as it lands, title, text and buttons rise in. Out: a small lift (anticipation), then it sinks and
+   fades with the shade (slow out). */
+.supq b {
+  font-size: 18px;
+}
+.supq .row .pill {
+  min-width: 0;
+  padding-inline: 10px;
+  margin: 0;
+  min-height: 48px;
+}
+.supnever {
+  font-size: 14px;
+  color: var(--mute);
+}
+.supq > * {
+  animation: supin 0.42s var(--spring) both;
+}
+.supq > .popic {
+  animation: suppop 0.45s var(--spring) 0.08s both;
+}
+.supq > b {
+  animation-delay: 0.14s;
+}
+.supq > p {
+  animation-delay: 0.2s;
+}
+.supq > .row {
+  animation-delay: 0.27s;
+}
+.supq > .supnever {
+  animation-delay: 0.34s;
+}
+.supq .popic svg {
+  animation: supbeat 0.7s var(--inout) 0.5s both;
+}
+.supq.out {
+  animation: supout 0.34s var(--inout) both;
+}
+#pop.popout {
+  animation: popfade 0.34s var(--inout) both;
+}
+@keyframes supin {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes suppop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes supbeat {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.22);
+  }
+  55% {
+    transform: scale(0.94);
+  }
+  75% {
+    transform: scale(1.06);
+  }
+}
+@keyframes supout {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-5px) scale(1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.95);
+  }
+}
+@keyframes popfade {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .supq > *,
+  .supq .popic svg,
+  .supq.out,
+  #pop.popout {
+    animation: none;
+  }
+}
+/* scenic lines: while scrolling, the country of the lines in view stays at the top; the next country pushes it away */
+.lgrp {
+  margin-top: 14px;
+}
+.lhead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 10px 0 6px;
+  background: var(--bg);
+}
+.lband {
+  /* the screen's top margin and the status bar: once scrolled, rows and a heading pushed up by the next country
+     pass under it, never through it */
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--sa-top) + 20px);
+  background: var(--bg);
+  z-index: 3;
+  pointer-events: none;
+  visibility: hidden;
+  animation: none !important;
+}
+.lband.on {
+  visibility: visible;
+}
+.lhead.stuck {
+  box-shadow: 0 1px 0 var(--line);
+}
+
+/* data screen: the backup reminder and the dates of the last backup file and safety copy */
+.bkdue {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
+}
+.bkdue svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--blue);
+}
+.bkdue p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.bkstate p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.bkstate p span {
+  color: var(--mute);
+}
+.bkdue.out {
+  overflow: hidden;
+  animation: bkout 0.32s var(--inout) forwards !important;
+}
+@keyframes bkout {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    border-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkdue.out {
+    animation: none !important;
+  }
+}
+
+/* small sheets sit on the bottom edge, with their own padding over the gesture bar; closing, a copy slides down */
+#sheet.small.out {
+  pointer-events: none;
+  animation: sheetfade 0.26s ease-in both;
+}
+#sheet.small.out .menu {
+  animation: sheetdown 0.26s cubic-bezier(0.55, 0, 0.75, 0.2) both; /* leaves faster as it goes */
+}
+@keyframes sheetfade {
+  to {
+    background-color: transparent; /* only the dimming fades: the sheet stays solid as it slides */
+  }
+}
+@keyframes sheetdown {
+  to {
+    transform: translateY(100%);
+  }
 }

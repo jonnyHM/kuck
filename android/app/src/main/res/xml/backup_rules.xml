@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: only the app's small safety copy (rides, settings, saved routes) goes to the Google backup. -->
+<full-backup-content>
+    <include domain="file" path="kuck-safe-a.json" />
+    <include domain="file" path="kuck-safe-b.json" />
+</full-backup-content>
