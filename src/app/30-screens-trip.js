@@ -23,7 +23,7 @@ const VIEW = {
           `<div class="jobrow"><button class="item" data-a="jobOpen" data-j="${j.id}"><span><b>${esc(j.title)}</b><small class="blk dlrow">${t('planningN')} · <span data-job-t="${j.id}">${Math.round(j.p * 100)}%</span><i class="dlbar" data-job-p="${j.id}" style="--p:${j.p}"></i></small></span></button><button class="sq" data-a="jobStop" data-j="${j.id}" aria-label="${t('stopPlan')}">${I.x}</button></div>`,
       )
       .join('')}
-    ${S.plans.length ? `<div class="cap mt">${t('saved')}</div>${S.plans.map(p => `<div class="swipe" data-id="${p.id}"><span class="swdel">${t('del')}</span><button class="item" data-a="openPlan" data-id="${p.id}"><span><b data-vt="title-${p.id}">${S.set.sched?.id === p.id ? `<span class="blue">${I.clock}</span> ` : ''}${esc(p.title)}</b>${p.dep ? `<small class="blk">${day(p.dep)} · ${hm(new Date(p.dep))}</small>` : ''}${dl.busy(p.id) ? `<small class="blk dlrow">${t('savingOff')} · <span data-dl-t="${p.id}">${dl.pct(p.id)}%</span><i class="dlbar" data-dl="${p.id}" style="--p:${dl.pct(p.id) / 100}"></i></small>` : ''}</span><small${p.bk ? ' class="bkdl"' : ''}>${p.bk ? t('bkRedo') : `${p.mb} MB`}</small></button></div>`).join('')}` : ''}
+    ${S.plans.length ? `<div class="cap mt">${t('saved')}</div>${S.plans.map(p => `<div class="swipe" data-id="${p.id}"><span class="swdel">${t('del')}</span><button class="item" data-a="openPlan" data-id="${p.id}"><span><b data-vt="title-${p.id}">${S.set.sched?.id === p.id && Date.parse(S.set.sched.end) > Date.now() ? `<span class="blue">${I.clock}</span> ` : ''}${esc(p.title)}</b>${p.dep ? `<small class="blk${planPast(p) ? ' gone' : ''}">${day(p.dep)} · ${hm(new Date(p.dep))}${planPast(p) ? ' · ' + t('pastTag') : ''}</small>` : ''}${dl.busy(p.id) ? `<small class="blk dlrow">${t('savingOff')} · <span data-dl-t="${p.id}">${dl.pct(p.id)}%</span><i class="dlbar" data-dl="${p.id}" style="--p:${dl.pct(p.id) / 100}"></i></small>` : ''}</span><small${p.bk ? ' class="bkdl"' : ''}>${p.bk ? t('bkRedo') : `${p.mb} MB`}</small></button></div>`).join('')}` : ''}
     <div class="grow"></div><div class="float-pad tall"></div><div class="float"><button class="cta" data-a="plan" data-net data-vt="cta">${t('planRide')}</button><p class="note">${!online() ? t('offHome') : t('offlineNote')}</p></div>`;
   },
   gen() {
@@ -90,7 +90,7 @@ ${
     : ''
 }`
           : ''
-      }${sunLine(sunSeat(L, P, rv), n ? best : null)}</section>
+      }${(sl => sl || moonLine(moonSeat(L, P, rv)))(sunLine(sunSeat(L, P, rv), n ? best : null))}</section>
     <div class="card" data-vt="train">${P ? `<div class="opt">${P.bus ? I.bus : I.train}<span><b>${esc(P.name)}</b><small>${esc(cutName(P.from))} → ${esc(cutName(P.to))} · ${hm(new Date(P.dep))} → ${hm(new Date(P.arr))}</small></span></div>` : trainRow}${changes(
       L,
       true,
@@ -102,7 +102,7 @@ ${
       )
       .join(
         '',
-      )}${P ? '' : (dl => (dl && dl.cur != null && dl.lit[dl.best] > dl.cur ? `<button class="chg hint" data-a="trains">${I.sunny}<span><b>${t('betterDep', hm(new Date(L.trains[dl.best].dep)), dl.lit[dl.best] - dl.cur)}</b><small>${t('litN', dl.cur, dl.n)} → ${t('litN', dl.lit[dl.best], dl.n)}</small></span></button>` : ''))(daylight(L)) + autoRow(p)}</div>
+      )}${P ? '' : planPast(S.plans.find(e => e.id === p.id)) ? `<button class="chg hint pasthint" data-a="replanOpen">${I.clock}<span><b>${t('pastRow')}</b><small>${t('pastRowSub')}</small></span></button>` : (dl => (dl && dl.cur != null && dl.lit[dl.best] > dl.cur ? `<button class="chg hint" data-a="trains">${I.sunny}<span><b>${t('betterDep', hm(new Date(L.trains[dl.best].dep)), dl.lit[dl.best] - dl.cur)}</b><small>${t('litN', dl.cur, dl.n)} → ${t('litN', dl.lit[dl.best], dl.n)}</small></span></button>` : ''))(daylight(L)) + autoRow(p)}</div>
     ${
       L.sights.length
         ? `<div class="cap mt row sp"><span>${t('sights')} · ${P ? L.sights.filter(x => inP(x) && !isOff(L, x)).length : L.sights.length - nOff}${nOff && !P ? `<span class="norm"> · ${t('nSkipped', nOff)}</span>` : ''}</span><span class="norm">${dark.filter(inP).length ? t('darkShort', dark.filter(inP).length) : t('sunset', hm(st.set))}</span></div>${wxNote(L)}

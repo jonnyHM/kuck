@@ -322,6 +322,30 @@ function sunSeat(L, P, rv) {
     });
   return g.L >= 0.5 && g.R <= 0.15 ? 'L' : g.R >= 0.5 && g.L <= 0.15 ? 'R' : '';
 }
+// After dark: the side the moon is on for most of the night part, as seen from one seat ({ side, lit }), or a clear dark
+// night that is good for stars ({ stars: true }), or null. Only for rides mostly (a third or more) in the dark, and not
+// when the sky is known to be overcast.
+const CLEAR = 25; // % cloud cover up to which the night counts as clear
+function moonSeat(L, P, rv) {
+  if (!L.trains?.[L.ti || 0] || !sunOut(L)) return null;
+  const a = P ? P.a : 0,
+    g = legMoon(L.route, s => timeAt(L, s), {
+      a,
+      b: P ? P.b : L.route.len,
+      seat: (side, s) => (rv.filter(q => q > a && q < s).length % 2 ? (side === 'L' ? 'R' : 'L') : side),
+    });
+  if (g.dark < 0.34) return null;
+  const side = g.L >= 0.5 && g.R <= 0.15 ? 'L' : g.R >= 0.5 && g.L <= 0.15 ? 'R' : '';
+  if (side) return { side, lit: g.lit };
+  const tr = L.trains[L.ti || 0];
+  return L.wx && L.wx.key === tr.dep && L.wx.cloud <= CLEAR && g.L + g.R < 0.2 ? { stars: true } : null;
+}
+const moonLine = m =>
+  !m
+    ? ''
+    : m.stars
+      ? `<p class="wx moon">${I.star}<span>${t('starsClear')}</span></p>`
+      : `<p class="wx moon">${I.moon}<span>${t(m.side === 'L' ? 'moonL' : 'moonR')} · ${t('moonLit', Math.round(m.lit * 100))}</span></p>`;
 // the line under the seat advice: the advised side is in the sun, or in the shade; with no advice, which side the sun is on
 const sunLine = (sun, best) =>
   sun

@@ -6,21 +6,38 @@ const lineKmText = l => {
   const k = lineKm(l);
   return t('kmAbout', k < 20 ? Math.round(k) : Math.round(k / 5) * 5);
 };
-const lineSub = l =>
+// ---------- the scenic lines passport ----------
+// The lines a finished ride went along (see riddenLine) are kept with the ride (h.scn), worked out once; a line's stamp
+// is the first ride on it. Bus rides do not count.
+function linesRidden() {
+  let dirty = false;
+  const got = new Map();
+  for (const h of S.hist) {
+    if (h.bus) continue;
+    if (!h.scn) {
+      h.scn = h.path?.length > 1 ? SCENIC.filter(l => riddenLine(l, h.path)).map(lineKey) : [];
+      dirty = true;
+    }
+    for (const k of h.scn) if (!got.has(k) || (h.date || 0) < got.get(k)) got.set(k, h.date || 0);
+  }
+  if (dirty) store.put('kv', 'hist', S.hist);
+  return got;
+}
+const lineSub = (l, rid) =>
   `<small class="blk">${[l.n && esc(l.n), lineKmText(l)].filter(Boolean).join(' · ')}</small>${
     lineSeasonal(l)
       ? `<small class="blk ltag">${I.clock}${t('lineSeason')}</small>`
       : lineTourist(l)
         ? `<small class="blk ltag">${I.train}${t('lineTour')}</small>`
         : ''
-  }`;
-const lineRow = (l, i, cls = '') =>
-  `<button class="item${cls}" data-a="linePick" data-k="${i}"><span><b>${esc(l.st[0].name)} → ${esc(l.st.at(-1).name)}</b>${lineSub(l)}</span></button>`;
+  }${rid != null ? `<small class="blk ltag lrid">${I.stamp}${t('ridOn', day(rid))}</small>` : ''}`;
+const lineRow = (l, i, cls = '', rid = null) =>
+  `<button class="item${rid != null ? ' lridden' : ''}${cls}" data-a="linePick" data-k="${i}"><span><b>${esc(l.st[0].name)} → ${esc(l.st.at(-1).name)}</b>${lineSub(l, rid)}</span></button>`;
 // under the map: the line chosen there, with the button that takes it
 const lineSel = () => {
   const l = SCENIC[S.lineSel];
   return l
-    ? `<div class="lsel"><span><b>${esc(l.st[0].name)} → ${esc(l.st.at(-1).name)}</b>${lineSub(l)}</span><button class="pill dark" data-a="linePick" data-k="${S.lineSel}">${t('scenicUse')}</button></div>`
+    ? `<div class="lsel"><span><b>${esc(l.st[0].name)} → ${esc(l.st.at(-1).name)}</b>${lineSub(l, linesRidden().get(lineKey(l)) ?? null)}</span><button class="pill dark" data-a="linePick" data-k="${S.lineSel}">${t('scenicUse')}</button></div>`
     : `<p class="note left">${t('scenicTap')}</p>`;
 };
 // What the search, the filters and the sorting leave: groups by country ([{ c, name, lines }], see scenic.js).
@@ -33,33 +50,41 @@ const lineOpts = () =>
     sort: S.set.lines?.sort || 'az',
     cont: new Set(S.set.lines?.cont || []),
     km: S.set.lines?.km || 0,
+    rid: S.set.lines?.rid || 'any', // the passport: any line, ridden ones, or not yet ridden
     here: S.here || null,
   });
 const lineKeep = () => {
   const o = lineOpts();
-  S.set.lines = { sort: o.sort, cont: [...o.cont], km: o.km, tab: S.linesTab || 'list' };
+  S.set.lines = { sort: o.sort, cont: [...o.cont], km: o.km, rid: o.rid, tab: S.linesTab || 'list' };
   saveSet();
 };
 // how many filters are on (the number on the button)
-const lineOn = () => (lineOpts().cont.size ? 1 : 0) + (lineOpts().km ? 1 : 0);
+const lineOn = () => (lineOpts().cont.size ? 1 : 0) + (lineOpts().km ? 1 : 0) + (lineOpts().rid !== 'any' ? 1 : 0);
 const lineGroups = () => {
   const lang = S.set.lang || 'en',
     names = {};
   for (const l of SCENIC) names[l.c] ||= [countryName(l.c, lang), countryName(l.c, 'en')];
-  return scenicGroups(names, lineOpts());
+  const o = lineOpts(),
+    rid = o.rid === 'any' ? null : linesRidden();
+  return scenicGroups(names, { ...o, keep: rid && (i => rid.has(lineKey(SCENIC[i])) === (o.rid === 'yes')) });
 };
 const lineShown = () => new Set(lineGroups().flatMap(g => g.lines));
 // the list: a heading per country with its number of lines, then its lines
 const lineList = fresh => {
   const G = lineGroups(),
-    n = G.reduce((a, g) => a + g.lines.length, 0);
+    n = G.reduce((a, g) => a + g.lines.length, 0),
+    rid = linesRidden(),
+    r = SCENIC.filter(l => rid.has(lineKey(l))).length;
   let k = 0;
-  return n
-    ? `<p class="note left lcount">${t('scenicN', n, G.length)}</p>${G.map(
-        g =>
-          `<section class="lgrp"><div class="cap row sp lhead"><span>${esc(g.name)}</span><span class="norm">${g.lines.length}</span></div>${g.lines.map(i => lineRow(SCENIC[i], i, fresh ? ' rise" style="animation-delay:' + Math.min(k++, 12) * 0.035 + 's' : '')).join('')}</section>`,
-      ).join('')}`
-    : `<p class="note left">${t('scenicNone')}</p>`;
+  return (
+    `<div class="lpass">${I.stamp}<span>${t('ridN', r, SCENIC.length)}</span><i style="--p:${(r / SCENIC.length).toFixed(4)}"></i></div>` +
+    (n
+      ? `<p class="note left lcount">${t('scenicN', n, G.length)}</p>${G.map(
+          g =>
+            `<section class="lgrp"><div class="cap row sp lhead"><span>${esc(g.name)}</span><span class="norm">${g.lines.length}</span></div>${g.lines.map(i => lineRow(SCENIC[i], i, fresh ? ' rise" style="animation-delay:' + Math.min(k++, 12) * 0.035 + 's' : '', rid.get(lineKey(SCENIC[i])) ?? null)).join('')}</section>`,
+        ).join('')}`
+      : `<p class="note left">${t('scenicNone')}</p>`)
+  );
 };
 const lineChip = (act, v, on, label) =>
   `<button class="chip${on ? ' c1' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
@@ -68,7 +93,7 @@ const LNEAR = [100, 300, 1000]; // km: the distances offered for "near me"
 VIEW.lines = () => {
   const map = (S.linesTab ||= S.set.lines?.tab || 'list') === 'map',
     o = lineOpts();
-  return `<div class="lband" aria-hidden="true"></div>${top(t('scenicT'), 'home')}
+  return `<div class="lband" aria-hidden="true"></div>${S.linesTab === 'map' ? '' : '<div class="lfast" aria-hidden="true"><i class="lthumb"></i><b class="lbub"></b></div>'}${top(t('scenicT'), 'home')}
     <div class="lq row"><span class="inp"><input id="lq" type="text" inputmode="search" value="${esc(o.q)}" autocomplete="off" enterkeyhint="search" placeholder="${t('scenicSearch')}" aria-label="${t('scenicSearch')}"><button class="clr" data-a="lineClear" aria-label="${t('clearIn')}" ${o.q ? '' : 'hidden'}>${I.x}</button></span><button class="sq lfbtn" data-a="lineSheet" aria-label="${t('scenicFilter')}">${I.sliders}<i class="lfn" ${lineOn() ? '' : 'hidden'}>${lineOn()}</i></button></div>
     ${segOpen('lines', 2, map ? 1 : 0)}<button class="${map ? '' : 'on'}" data-a="linesTab" data-v="list">${t('scenicList')}</button><button class="${map ? 'on' : ''}" data-a="linesTab" data-v="map">${t('map')}</button></div>
     ${
@@ -83,6 +108,7 @@ const lineSheetHTML = () => {
   return `<div class="menu lsheet"><small class="cap">${t('scenicSort')}</small><div class="chips sm">${['az', 'za', 'most', 'few', 'near'].map(v => lineChip('lineSort', v, o.sort === v, t('sort_' + v))).join('')}</div>
     <small class="cap">${t('fCont')}</small><div class="chips sm">${CONTS.map(c => lineChip('lineCont', c, o.cont.has(c), t('cont_' + c))).join('')}</div>
     <small class="cap">${t('fNear')}</small><div class="chips sm">${lineChip('lineNear', 0, !o.km, t('fAny'))}${LNEAR.map(k => lineChip('lineNear', k, o.km === k, t('fKm', k))).join('')}</div>
+    <small class="cap">${t('fPass')}</small><div class="chips sm">${['any', 'yes', 'no'].map(v => lineChip('lineRid', v, o.rid === v, t('fRid_' + v))).join('')}</div>
     <div class="row gap lsfoot"><button class="pill line" data-a="lineReset">${t('fReset')}</button><button class="pill dark grow" data-a="lineDone">${t('done')}</button></div></div>`;
 };
 // Where the user is, for "nearest first" and "near me": a recent fix, or one asked for now (8 s at most). Null (and a
@@ -360,7 +386,7 @@ function linesAgain(move) {
 // follows, and the choice is kept.
 const lineSheetAgain = () => {
   const o = lineOpts(),
-    on = { lineSort: v => o.sort === v, lineCont: v => o.cont.has(v), lineNear: v => o.km === +v };
+    on = { lineSort: v => o.sort === v, lineCont: v => o.cont.has(v), lineNear: v => o.km === +v, lineRid: v => o.rid === v };
   for (const c of document.querySelectorAll('.lsheet .chip')) {
     const now = on[c.dataset.a](c.dataset.v);
     if (now === c.classList.contains('c1')) continue;
@@ -385,6 +411,7 @@ AFTER.lines = same => {
       () => {
         if (S.screen !== 'lines') return;
         app.querySelector('.lband')?.classList.toggle('on', app.scrollTop > 0);
+        lfUpdate(true);
         const top = app.getBoundingClientRect().top + parseFloat(getComputedStyle(app).paddingTop) + 0.5;
         for (const h of app.querySelectorAll('.lhead')) {
           const r = h.getBoundingClientRect();
@@ -407,6 +434,7 @@ AFTER.lines = same => {
       linesAgain(true);
     });
   if (S.linesTab === 'map') drawLmap();
+  lfWire();
   $('#lq')?.addEventListener('input', e => {
     lineOpts().q = e.target.value;
     linesAgain();
@@ -437,7 +465,7 @@ Object.assign(ACT, {
     closeMenu();
   },
   lineReset() {
-    Object.assign(lineOpts(), { sort: 'az', cont: new Set(), km: 0 });
+    Object.assign(lineOpts(), { sort: 'az', cont: new Set(), km: 0, rid: 'any' });
     lineSheetAgain();
   },
   // "nearest first" needs to know where you are; without a position the order stays as it was
@@ -452,6 +480,11 @@ Object.assign(ACT, {
   lineCont(el) {
     const z = lineOpts().cont;
     z.has(el.dataset.v) ? z.delete(el.dataset.v) : z.add(el.dataset.v);
+    lineSheetAgain();
+  },
+  // the passport: all lines, the ridden ones, or the ones not ridden yet
+  lineRid(el) {
+    lineOpts().rid = el.dataset.v;
     lineSheetAgain();
   },
   // only lines within so many km of you (0: any distance)
@@ -470,5 +503,110 @@ Object.assign(ACT, {
     go('home');
     warmUp();
     $('[data-a=plan]')?.classList.add('nudge');
+  },
+});
+
+// ---------- fast scroll: hold the bar on the right edge and drag through the countries ----------
+// The bar shows while the list scrolls and fades after a moment; held, it widens and a bubble names the country at the
+// top of the list, and the list follows the finger.
+const LF = { drag: false, hide: 0, grab: 0 };
+const LF_THUMB = 48;
+function lfUpdate(moved) {
+  const f = app.querySelector('.lfast');
+  if (!f) return;
+  const room = app.scrollHeight - app.clientHeight;
+  if (room < app.clientHeight * 1.5) return f.classList.remove('on'); // short lists scroll well enough by hand
+  f.style.right = Math.max(0, innerWidth - app.getBoundingClientRect().right) + 'px';
+  const track = f.clientHeight - LF_THUMB,
+    y = Math.round((app.scrollTop / room) * track);
+  f.style.setProperty('--y', y + 'px');
+  if (LF.drag) {
+    // the country whose heading is at the top of the list
+    const top = app.getBoundingClientRect().top + parseFloat(getComputedStyle(app).paddingTop) + 8;
+    let name = '';
+    for (const g of app.querySelectorAll('.lgrp'))
+      if (g.getBoundingClientRect().top <= top) name = g.querySelector('.lhead span')?.textContent || '';
+    const b = f.querySelector('.lbub');
+    if (name && b.textContent !== name) b.textContent = name;
+  }
+  if (moved) {
+    f.classList.add('on');
+    clearTimeout(LF.hide);
+    if (!LF.drag) LF.hide = setTimeout(() => f.classList.remove('on'), 1200);
+  }
+}
+function lfWire() {
+  const f = app.querySelector('.lfast');
+  if (!f || f.dataset.w) return;
+  f.dataset.w = 1;
+  const to = e => {
+    const r = f.getBoundingClientRect(),
+      k = Math.min(1, Math.max(0, (e.clientY - r.top - LF.grab) / (f.clientHeight - LF_THUMB)));
+    app.scrollTop = k * (app.scrollHeight - app.clientHeight);
+  };
+  f.addEventListener('pointerdown', e => {
+    if (!f.classList.contains('on')) return;
+    e.preventDefault();
+    f.setPointerCapture(e.pointerId);
+    // held on the thumb: it keeps its place under the finger; held on the track: the thumb's middle jumps there
+    const y = parseFloat(f.style.getPropertyValue('--y')) || 0,
+      at = e.clientY - f.getBoundingClientRect().top;
+    LF.grab = at >= y && at <= y + LF_THUMB ? at - y : LF_THUMB / 2;
+    LF.drag = true;
+    f.classList.add('drag');
+    clearTimeout(LF.hide);
+    to(e);
+    lfUpdate(true);
+  });
+  f.addEventListener('pointermove', e => LF.drag && to(e));
+  const end = () => {
+    if (!LF.drag) return;
+    LF.drag = false;
+    f.classList.remove('drag');
+    lfUpdate(true);
+  };
+  f.addEventListener('pointerup', end);
+  f.addEventListener('pointercancel', end);
+}
+
+// A ride that went along scenic lines not stamped before: a stamp comes down on the passport. Shown when no other window
+// is open (the support question waits for it).
+function stampNew(h) {
+  const before = new Set(S.hist.filter(x => x !== h && !x.bus).flatMap(x => x.scn || []));
+  if (h.bus || !h.path) return;
+  h.scn = SCENIC.filter(l => riddenLine(l, h.path)).map(lineKey);
+  const fresh = h.scn.filter(k => !before.has(k));
+  if (fresh.length) stampShow(fresh);
+}
+function stampShow(keys, tries = 0) {
+  if (S.ride) return;
+  if (popOpen()) return tries < 40 && setTimeout(() => stampShow(keys, tries + 1), 700);
+  setTimeout(() => {
+    if (popOpen() || S.ride) return stampShow(keys, tries + 1);
+    let e = $('#pop');
+    if (!e) {
+      document.body.insertAdjacentHTML('beforeend', '<div id="pop" role="alertdialog" aria-modal="true" hidden></div>');
+      e = $('#pop');
+    }
+    const ls = keys.map(k => SCENIC.find(l => lineKey(l) === k)).filter(Boolean),
+      r = linesRidden().size;
+    e.innerHTML = `<div class="popcard stampq"><div class="stampmark" aria-hidden="true"><i></i>${I.stamp}</div><b>${t(ls.length > 1 ? 'stampTn' : 'stampT', ls.length)}</b>${ls.map(l => `<p class="stampl"><b>${esc(l.st[0].name)} → ${esc(l.st.at(-1).name)}</b>${l.n ? `<small>${esc(l.n)}</small>` : ''}</p>`).join('')}<p class="muted sm">${t('ridN', r, SCENIC.length)}</p><div class="row"><button class="pill line" data-a="stampOk">${t('stampOk')}</button><button class="pill dark" data-a="stampSee">${t('stampSee')}</button></div></div>`;
+    S.popYes = null;
+    S.popAgain = null;
+    e.hidden = false;
+  }, 500);
+}
+Object.assign(ACT, {
+  stampOk() {
+    popOut(() => {});
+  },
+  // the passport: the list with only the ridden lines
+  stampSee() {
+    popOut(() => {
+      lineOpts().rid = 'yes';
+      lineKeep();
+      S.linesTab = 'list';
+      go('lines');
+    });
   },
 });

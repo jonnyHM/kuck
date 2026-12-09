@@ -262,6 +262,7 @@ const ACT = {
       S.when = at;
       return doPlan();
     }
+    if (planPast(e) && !el.dataset.asis) return replanAsk(e);
     const p = await planOf(el.dataset.id);
     if (p) {
       S.plan = p;
@@ -601,3 +602,112 @@ const ACT = {
     if (k >= 0) $(`[data-a="pickTrain"][data-i="${k}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
 };
+
+// ---------- a saved route whose train has left ----------
+// It stays saved (the same line may be ridden again) and is marked in the list. Opened, it offers to look up the trains
+// again for a new time: the route, map, sights and texts stay, only the trains change. Every part of the trip keeps its
+// place in the day: a second train that left 3 h after the first leaves 3 h after the new first one.
+const planPast = e => !!e?.dep && !e.bk && Date.parse(e.dep) < Date.now() && S.ride?.pid !== e.id;
+// the same time of day, next time it comes (today if still ahead, else tomorrow)
+function nextSame(dep) {
+  const d = new Date(dep),
+    n = new Date();
+  n.setHours(d.getHours(), d.getMinutes(), 0, 0);
+  if (n < Date.now() + 10 * 60000) n.setDate(n.getDate() + 1);
+  return n;
+}
+// the card shrinks a little and fades with the dimming, then the next step follows
+function popOut(then) {
+  const e = $('#pop'),
+    c = e?.querySelector('.popcard');
+  if (!c || calm.matches) return (popClose(), then());
+  if (c.classList.contains('out')) return;
+  c.classList.add('out');
+  e.classList.add('popout');
+  setTimeout(() => {
+    e.classList.remove('popout');
+    popClose();
+    then();
+  }, 340);
+}
+const rpText = d => `${day(d)} · ${hm(d)}`;
+function replanAsk(e) {
+  let el = $('#pop');
+  if (!el) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="pop" role="alertdialog" aria-modal="true" hidden></div>');
+    el = $('#pop');
+  }
+  S.replanId = e.id;
+  el.innerHTML = `<div class="popcard">${popIcon('time')}<p>${t('replanQ')}</p><label class="trtime">${t('replanWhen')}<span class="inp whenf">${I.clock}<b id="rpshow">${rpText(nextSame(e.dep))}</b><input type="datetime-local" id="rptime" value="${isoLocal(nextSame(e.dep))}"></span></label><div class="row"><button class="pill line" data-a="replanAsIs">${t('replanAsIs')}</button><button class="pill" data-a="replanGo" data-net>${t('replanDo')}</button></div></div>`;
+  S.popYes = null;
+  S.popAgain = null;
+  el.hidden = false;
+}
+Object.assign(ACT, {
+  // from the trip screen of a route whose train has left
+  replanOpen() {
+    const e = S.plans.find(x => x.id === S.plan?.id);
+    if (e) replanAsk(e);
+  },
+  replanAsIs() {
+    popOut(() => {
+      if (S.screen === 'trip' && S.plan?.id === S.replanId) return;
+      const b = document.createElement('i');
+      b.dataset.id = S.replanId;
+      b.dataset.asis = '1';
+      ACT.openPlan(b);
+    });
+  },
+  async replanGo() {
+    const v = new Date($('#rptime')?.value || NaN);
+    if (isNaN(v) || S.busy) return;
+    await new Promise(ok => popOut(ok));
+    if (!online()) return popup(t('e_offline'), null, 'offline');
+    const p = await planOf(S.replanId);
+    if (!p) return;
+    S.busy = true;
+    toast(`<span class="busyclock">${I.clockSpin}${t('replanBusy')}</span>`);
+    const ctx = { prefs: prefs(), dem, cover, lang: S.set.lang },
+      depOf = L => Date.parse(L.trains?.[L.ti || 0]?.dep || L.mdep || 0),
+      base = depOf(p.legs[0]) || +v,
+      miss = [];
+    try {
+      for (let i = 0; i < p.legs.length; i++) {
+        const L = p.legs[i],
+          old = L.trains?.[L.ti || 0];
+        if (!old || L.ti === -1) continue; // a part ridden on map tracks has no train to look up
+        if (!net.allow('more')) throw new Error('quota');
+        const at = +v + Math.max(0, depOf(L) - base),
+          N = await trainsAt(L, new Date(at)),
+          ahead = N.trains.map((x, k) => [x, k]).filter(([x]) => Date.parse(x.dep) >= at - 60000 && x !== old),
+          k = (ahead.find(([x]) => x.label === old.label) || ahead[0])?.[1];
+        if (k == null) {
+          miss.push(`${L.from.name} → ${L.to.name}`);
+          continue;
+        }
+        p.legs[i] = await useTrain(N, k, ctx, null, true);
+      }
+      await savePlan(p);
+      if (S.set.sched?.id === p.id && Date.parse(S.set.sched.end) < Date.now()) {
+        S.set.sched = null; // the old start-by-itself time is over
+        saveSet();
+      }
+      p.legs.forEach((_, i) => afterPick(p.id, i)); // sights along a changed line, in the background
+    } catch (e) {
+      toast();
+      S.busy = false;
+      return popup(e?.message === 'window' || e?.message === 'quota' ? errText(e) : t('e_offline'), null, errIc(e));
+    }
+    S.busy = false;
+    toast();
+    S.plan = p;
+    S.legI = 0;
+    S.dep = null;
+    go('trip');
+    if (miss.length) popup(t('replanNone', miss.join(', ')), null, 'time');
+    else {
+      toast(`<span>${t('replanDone')}</span>`);
+      setTimeout(() => toast(), 3000);
+    }
+  },
+});

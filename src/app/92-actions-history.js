@@ -196,6 +196,7 @@ async function saveSum() {
     to: m.to,
   });
   S.sum.saved = true;
+  stampNew(S.hist[0]); // a new stamp in the scenic lines passport, if this ride went along one
   await store.put('kv', 'hist', S.hist);
 }
 Object.assign(ACT, {

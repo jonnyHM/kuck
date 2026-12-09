@@ -482,6 +482,7 @@ export function scenicGroups(names, o = {}) {
   SCENIC.forEach((l, i) => {
     if (o.cont?.size && !o.cont.has(continentOf(l.c))) return;
     if (o.km && o.here && far(i) > o.km) return;
+    if (o.keep && !o.keep(i)) return;
     const nm = names[l.c] || [l.c];
     if (o.q && !matches(o.q, plain([l.n, ...l.st.map(x => x.name), ...nm].join(' ')))) return;
     if (!by.has(l.c)) by.set(l.c, { c: l.c, name: nm[0], lines: [] });
@@ -502,4 +503,35 @@ export function scenicGroups(names, o = {}) {
           ? a.lines.length - b.lines.length || cmp(a.name, b.name)
           : rev * cmp(a.name, b.name),
   );
+}
+
+// A line's key: its first and last station (as in TOURIST).
+export const lineKey = l => l.st[0].name + '>' + l.st.at(-1).name;
+// Did a ridden path (points [lat, lon], as a finished ride keeps it) go along a line? It passed near each of the line's
+// stations, in their order (either way), and the path between the first and the last is about as long as the line
+// (not shorter, not a detour of more than 3 times): a ride between the same two towns on another track does not count.
+export const NEAR_ST = 2500; // m from a station (plus half the gap between two kept points of the path)
+export function riddenLine(l, path) {
+  if (!path || path.length < 2) return false;
+  const idx = [];
+  for (const st of l.st) {
+    const p = [st.lat, st.lon];
+    let best = -1,
+      bd = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const d = dist(path[i], p);
+      if (d < bd) ((bd = d), (best = i));
+    }
+    const gap = Math.max(0, ...[path[best - 1], path[best + 1]].filter(Boolean).map(q => dist(q, path[best])));
+    if (bd > NEAR_ST + gap / 2) return false;
+    idx.push(best);
+  }
+  const up = idx.every((v, i) => !i || v > idx[i - 1]),
+    down = idx.every((v, i) => !i || v < idx[i - 1]);
+  if (!up && !down) return false;
+  const [a, b] = [Math.min(idx[0], idx.at(-1)), Math.max(idx[0], idx.at(-1))];
+  let len = 0;
+  for (let i = a; i < b; i++) len += dist(path[i], path[i + 1]);
+  const km = lineKm(l) * 1000;
+  return len >= km * 0.7 && len <= km * 3;
 }

@@ -40,9 +40,9 @@ import { drawTrips, drawTripsCard, fitView as fitTrips, LIGHT, DARK, MAPSTYLE } 
 import { reversals } from './router.js';
 import { bordersOf, countryName, countryAt, loadCountries } from './borders.js';
 import { legSky } from './weather.js';
-import { lookWhere, legSun, againstSun } from './look.js';
+import { lookWhere, legSun, legMoon, againstSun } from './look.js';
 import { makeQuiz } from './quiz.js';
-import { SCENIC, scenicGroups, CONTS, lineKm, lineTourist, lineSeasonal } from './scenic.js';
+import { SCENIC, scenicGroups, CONTS, lineKm, lineTourist, lineSeasonal, lineKey, riddenLine } from './scenic.js';
 import { fetchMore, fetchWiki, fetchDesc } from './wiki.js';
 import { Dem } from './dem.js';
 import { Cover } from './cover.js';
@@ -119,6 +119,8 @@ const I = {
   town: svg('<path d="M3 21h18M5 21V10l5-4 5 4v11M15 21v-7h4v7"/>', 20, 1.8),
   tunnel: svg('<path d="M4 20V12a8 8 0 0116 0v8M9 20v-6a3 3 0 016 0v6"/>', 22, 1.8),
   sun: svg('<path d="M3 18h18M7 18a5 5 0 0110 0M12 7v3M5.6 10.6l1.4 1.4M18.4 10.6L17 12"/>', 22, 1.8),
+  moon: svg('<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>', 22, 1.8),
+  star: svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>', 22, 1.8),
   down: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 22, 1.8),
   dots: svg(
     '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
@@ -128,6 +130,11 @@ const I = {
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 18, 1.8),
   stopSq:
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  clockSpin:
+    '<svg class="clockspin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="hr" d="M12 12V8.5"/><path class="mn" d="M12 12V6"/></svg>',
+  stamp:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" stroke-dasharray="2 2"/><path d="M9.8 12.2l1.6 1.6 2.8-3.2"/></svg>',
+  next: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
   L: w => svg('<path d="M19 12H5M11 6l-6 6 6 6"/>', w, 2.2),
   R: w => svg('<path d="M5 12h14M13 6l6 6-6 6"/>', w, 2.2),

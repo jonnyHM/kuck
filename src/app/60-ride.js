@@ -1641,13 +1641,23 @@ function tick() {
     mapTick(rideView());
   }
 }
+// The track a ride covered: the parts before in full, the current one up to where the train is (and RIDE_SLACK on, so a
+// ride ended on the approach to its last station still counts as ridden to it). At most about 400 points.
+const RIDE_SLACK = 2000; // m
 function ridePath(R) {
   const out = [],
     legs = R.legs.slice(0, R.i + 1),
-    n = legs.reduce((a, L) => a + L.route.lat.length, 0),
+    upTo = (L, j) => {
+      const r = L.route;
+      if (j < legs.length - 1 || R.T?.s == null) return r.lat.length;
+      return Math.min(r.lat.length, Math.ceil((R.T.s + RIDE_SLACK) / (r.step || r.len / (r.lat.length - 1))) + 1);
+    },
+    ends = legs.map(upTo),
+    n = ends.reduce((a, b) => a + b, 0),
     k = Math.max(1, Math.ceil(n / 400));
-  for (const L of legs)
-    for (let i = 0; i < L.route.lat.length; i += k) out.push([+L.route.lat[i].toFixed(4), +L.route.lon[i].toFixed(4)]);
+  legs.forEach((L, j) => {
+    for (let i = 0; i < ends[j]; i += k) out.push([+L.route.lat[i].toFixed(4), +L.route.lon[i].toFixed(4)]);
+  });
   return out.length > 1 ? out : null;
 }
 // Every sight of the ride so far, by train: finished legs in full, the current one up to where the train is.

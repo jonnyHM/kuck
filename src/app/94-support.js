@@ -534,8 +534,9 @@ function supAskSoon() {
   if (!S.supAsk || isSup()) return;
   const n = S.supAsk;
   S.supAsk = 0;
-  setTimeout(() => {
-    if (popOpen() || S.ride) return;
+  const show = (tries = 0) => {
+    if (S.ride) return;
+    if (popOpen()) return tries < 40 && setTimeout(() => show(tries + 1), 800); // after the window that is open
     let e = $('#pop');
     if (!e) {
       document.body.insertAdjacentHTML('beforeend', '<div id="pop" role="alertdialog" aria-modal="true" hidden></div>');
@@ -543,7 +544,8 @@ function supAskSoon() {
     }
     e.innerHTML = `<div class="popcard supq">${popIcon('heart')}<b>${t('supAskT')}</b><p>${t('supAskX')}</p><div class="row"><button class="pill line" data-a="supAskNo">${t('supAskLater')}</button><button class="pill dark" data-a="supAskYes">${t('supRow')}</button></div>${n > 1 ? `<button class="link supnever" data-a="supAskNever">${t('supAskNever')}</button>` : ''}</div>`;
     e.hidden = false;
-  }, 700);
+  };
+  setTimeout(show, 700);
 }
 // Leaving the window: a small lift first (anticipation), then it sinks and fades with the shade (slow out); the
 // next step follows once it is gone.

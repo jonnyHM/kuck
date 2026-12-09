@@ -199,6 +199,11 @@ document.addEventListener('change', e => {
     if (f) restoreFile(f);
     return;
   }
+  if (e.target.id === 'rptime') {
+    const v = new Date(e.target.value);
+    if (!isNaN(v)) $('#rpshow').textContent = rpText(v);
+    return;
+  }
   if (e.target.id === 'when') {
     const v = e.target.value ? new Date(e.target.value) : null;
     S.when = v && v > Date.now() ? v : null;

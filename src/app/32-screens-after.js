@@ -95,7 +95,7 @@ const AFTER = {
           return `<div class="vl"><span><b>${esc(langName(l))}</b></span>${
             vs.length
               ? `<select id="voice-${l}" data-l="${l}" aria-label="${esc(langName(l))}"><option value="">${t('defVoice')}</option>${vs.map((v, n) => `<option value="${v.i}" ${String(v.i) === String(S.set.voices?.[l] ?? '') ? 'selected' : ''}>${t('vN', n + 1)} · ${esc(v.name)}${v.net ? ' · ' + t('vOnline') : ''}</option>`).join('')}</select>
-        <select class="rate" data-r="${l}" aria-label="${t('vSpeed')} · ${esc(langName(l))}">${RATES.map(r => `<option value="${r}" ${r === rateOf(l) ? 'selected' : ''}>${r}×</option>`).join('')}</select><button class="ic sm" data-a="voiceTest" data-l="${l}" aria-label="${t('vTest')}">${I.play}</button><button class="ic sm" data-a="voiceNext" data-l="${l}" aria-label="${t('vNext')}">→</button>`
+        <select class="rate" data-r="${l}" aria-label="${t('vSpeed')} · ${esc(langName(l))}">${RATES.map(r => `<option value="${r}" ${r === rateOf(l) ? 'selected' : ''}>${r}×</option>`).join('')}</select><button class="ic sm" data-a="voiceTest" data-l="${l}" aria-label="${t('vTest')}">${I.play}</button><button class="ic sm" data-a="voiceNext" data-l="${l}" aria-label="${t('vNext')}">${I.next}</button>`
               : ''
           }</div>`;
         })

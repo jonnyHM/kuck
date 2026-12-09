@@ -660,6 +660,8 @@ function openRecap(y) {
 }
 Object.assign(globalThis.__kuck, {
   saveHist: () => store.put('kv', 'hist', S.hist),
+  savePlan: p => savePlan(p),
+  stampNew: h => stampNew(h),
   enriching,
   quizFor: (m, n) => quizFor(m, n),
   planRecapNote,

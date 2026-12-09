@@ -108,7 +108,7 @@ Object.assign(VIEW, {
       RATES.map(r => [String(r), r + '×']),
       String(rateOf(S.set.lang)),
     )}
-    <div class="row vrow"><button class="pill line vtest" data-a="voiceTest">${I.play}${t('vTest')}</button><button class="pill line vtest" data-a="voiceNext">${t('vNext')} →</button></div>
+    <div class="row vrow"><button class="pill line vtest" data-a="voiceTest">${I.play}${t('vTest')}</button><button class="pill line vtest" data-a="voiceNext">${t('vNext')}${I.next}</button></div>
     <details class="vlangs"><summary><b>${t('vOther')}</b><small>${t('vOtherSub')}</small><em>›</em></summary><div id="vlangs"></div></details>`
         : ''
     }`;
