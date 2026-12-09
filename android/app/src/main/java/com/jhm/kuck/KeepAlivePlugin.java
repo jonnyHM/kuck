@@ -68,13 +68,13 @@ public class KeepAlivePlugin extends Plugin {
             try {
                 int col = Color.parseColor(c);
                 Window w = getActivity().getWindow();
-                // every layer that can show behind the system bars: the window, its content frame, the web view's parent
+                // the bars are see-through (edge-to-edge, see MainActivity): every layer that shows behind them takes the
+                // colour: the window, its content frame, the web view's parent
                 w.getDecorView().setBackgroundColor(col);
                 View content = getActivity().findViewById(android.R.id.content);
                 if (content != null) content.setBackgroundColor(col);
                 View web = getBridge().getWebView();
                 if (web != null && web.getParent() instanceof View) ((View) web.getParent()).setBackgroundColor(col);
-                try { w.setStatusBarColor(col); w.setNavigationBarColor(col); } catch (Exception ignored) { }      // no effect on newer Android, where the layers above show through
                 WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
                 ic.setAppearanceLightStatusBars(!dark);
                 ic.setAppearanceLightNavigationBars(!dark);
