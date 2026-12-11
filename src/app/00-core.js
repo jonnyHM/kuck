@@ -46,7 +46,7 @@ import { SCENIC, scenicGroups, CONTS, lineKm, lineTourist, lineSeasonal, lineKey
 import { fetchMore, fetchWiki, fetchDesc } from './wiki.js';
 import { Dem } from './dem.js';
 import { Cover } from './cover.js';
-import { CAT_KEYS, select, selectVisible, seatAdvice } from './sights.js';
+import { routeKey, CAT_KEYS, select, selectVisible, seatAdvice } from './sights.js';
 import { Tracker, gps } from './tracker.js';
 import { busAt, vmaxAt, railRevs, detour, passedOff, sameTrack, lateLeg } from './ridelogic.js';
 import { sunAlt, sunTimes, DARK_ALT } from './sun.js';

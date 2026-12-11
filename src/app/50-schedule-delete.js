@@ -241,6 +241,9 @@ async function afterPick(id, i) {
     if (p) {
       await savePlan(p);
       if (needsTexts(p)) textsPlan(p.id);
+      // another line (or a bus): the houses check, and a bus's road tunnels and bridges, are done again now, not only
+      // when the trip is opened next
+      if (p.legs.some(legTodo)) enrichPlan(p.id);
     }
   } finally {
     scanning.delete(id);

@@ -1110,6 +1110,19 @@ async function rechoosePlan(id) {
 }
 // a leg whose background step is not finished: rivers and tunnels, or the houses check
 const legTodo = l => l.extras === 'pending' || needsHide(l);
+// A part whose train was changed while the background step ran (another track) keeps the new train: what was worked
+// out for the old track is dropped, and the step runs again for the new one. Returns true when that happened.
+async function keepPicked(id, p) {
+  const cur = await planOf(id);
+  let moved = false;
+  if (cur)
+    p.legs = p.legs.map((l, i) => {
+      const c = cur.legs[i];
+      if (c && routeKey(c.route) !== routeKey(l.route)) return (moved = true), c;
+      return l;
+    });
+  return moved;
+}
 async function enrichPlan(id, wait = 0, tries = 0) {
   const redraw = () => {
     if (S.screen === 'trip' && S.plan?.id === id && sheetEl.hidden) go('trip', false);
@@ -1145,6 +1158,7 @@ async function enrichPlan(id, wait = 0, tries = 0) {
     const todo = online() ? p.legs.map((l, i) => i).filter(i => needsHide(p.legs[i])) : [];
     // Rivers and tunnels are shown as soon as they are in; the houses check, which can take much longer, follows.
     if (todo.length && p.legs.some(l => l.extras === 'done')) {
+      if (await keepPicked(id, p)) failed = true;
       if (S.plan?.id === id) {
         S.plan.legs = p.legs;
         p = S.plan;
@@ -1172,12 +1186,17 @@ async function enrichPlan(id, wait = 0, tries = 0) {
   } finally {
     if (any) dl.stop(id, 'map');
   }
+  const again = await keepPicked(id, p);
   if (S.plan?.id === id) {
     S.plan.legs = p.legs;
     p = S.plan;
   }
   await savePlan(p);
   rideTake(p); // a ride of this trip that has already started gets what came in
+  if (again && !failed) {
+    enriching.delete(id);
+    return enrichPlan(id); // the newly picked track's turn
+  }
   if (!failed) {
     enriching.delete(id);
     memPut(p).catch(() => {});
